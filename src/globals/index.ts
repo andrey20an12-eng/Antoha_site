@@ -305,6 +305,48 @@ export const Settings: GlobalConfig = {
           ],
         },
         {
+          label: 'Разделы',
+          description: 'Тексты страниц, которые собираются автоматически: афиша, блог, политика.',
+          fields: [
+            {
+              name: 'afisha',
+              label: 'Афиша (/afisha)',
+              type: 'group',
+              fields: [
+                text('label', { label: 'Подпись секции', max: 40, example: '(05) Афиша' }),
+                text('title', { label: 'Заголовок (H1)', max: 30, example: 'Афиша' }),
+                textarea('intro', {
+                  label: 'Вступление',
+                  max: 200,
+                  example: 'Свои вечера: фейковая свадьба, «Городской дозор», игры. Приходите участником — заодно посмотрите, как я веду.',
+                }),
+                text('upcomingLabel', { label: 'Подпись «Скоро»', max: 30, example: 'Скоро' }),
+                text('emptyText', { label: 'Если событий нет', max: 120, example: 'Новых событий пока нет — анонсы первыми в Telegram-канале.' }),
+                text('pastLabel', { label: 'Подпись архива', max: 30, example: 'Уже прошли' }),
+                text('registerText', { label: 'Кнопка записи', max: 24, example: 'Записаться' }),
+                text('formTitle', { label: 'Заголовок формы записи', max: 40, example: 'Записаться на событие' }),
+              ],
+            },
+            {
+              name: 'blog',
+              label: 'Блог (/blog)',
+              type: 'group',
+              fields: [
+                text('label', { label: 'Подпись секции', max: 40, example: '(06) Блог' }),
+                text('title', { label: 'Заголовок (H1)', max: 30, example: 'Блог' }),
+                textarea('intro', { label: 'Вступление', max: 200 }),
+                text('emptyText', { label: 'Если статей нет', max: 120, example: 'Статьи скоро появятся.' }),
+              ],
+            },
+            {
+              name: 'privacyPage',
+              label: 'Политика (/privacy)',
+              type: 'group',
+              fields: [text('title', { label: 'Заголовок (H1)', max: 60, example: 'Политика обработки персональных данных' })],
+            },
+          ],
+        },
+        {
           label: 'Страница 404',
           fields: [
             {

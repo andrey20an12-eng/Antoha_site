@@ -1,72 +1,46 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 
-import { getPastEvents, getUpcomingEvents } from '@/lib/cms'
+import { ListRow } from '@/components/ListRow'
+import { PageHead } from '@/components/PageHead'
+import { Mono } from '@/components/ui/Mono'
+import { getPastEvents, getSettings, getUpcomingEvents } from '@/lib/cms'
+import { dateTime, dateLong } from '@/lib/dates'
 
 export const revalidate = 3600
 
-export const metadata: Metadata = {
-  title: 'Афиша: фейковая свадьба, «Городской дозор» и игры в Челябинске',
-  description: 'Ближайшие события Антона Лешко в Челябинске: тематические вечера, квесты и игры. Регистрация онлайн.',
-  alternates: { canonical: '/afisha' },
+export async function generateMetadata(): Promise<Metadata> {
+  const a = (await getSettings()).afisha
+  return { title: a?.title || 'Афиша', description: a?.intro || undefined, alternates: { canonical: '/afisha' } }
 }
 
-const fmt = (iso: string) =>
-  new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Asia/Yekaterinburg' })
-
 export default async function AfishaPage() {
-  const [upcoming, past] = await Promise.all([getUpcomingEvents(20), getPastEvents()])
+  const [s, upcoming, past] = await Promise.all([getSettings(), getUpcomingEvents(20), getPastEvents()])
+  const a = s.afisha ?? {}
   return (
     <>
-      <section className="wrap page-hero">
-        <h1>Афиша</h1>
-        <p className="lead-text">
-          Мои собственные события: фейковые свадьбы, «Городской дозор» и игровые вечера. Приходите участником — заодно
-          посмотрите, как я веду.
-        </p>
-      </section>
-      <section className="wrap section" style={{ paddingTop: 0 }}>
+      <PageHead label={a.label} title={a.title || 'Афиша'} intro={a.intro} />
+      <section className="pad section">
+        {a.upcomingLabel && <Mono>{a.upcomingLabel}</Mono>}
         {upcoming.length ? (
-          <ul className="events">
+          <ul className="list">
             {upcoming.map((e) => (
-              <li key={e.id}>
-                <Link className="event-row" href={`/afisha/${e.slug}`}>
-                  <span className="event-date">{fmt(e.startsAt)}</span>
-                  <span>
-                    <h3>{e.title}</h3>
-                    {e.venue && <p>{e.venue}</p>}
-                  </span>
-                  {e.price && <span>{e.price}</span>}
-                </Link>
-              </li>
+              <ListRow key={e.id} href={`/afisha/${e.slug}`} meta={dateTime(e.startsAt)} title={e.title} aside={[e.venue, e.price].filter(Boolean).join(' · ')} />
             ))}
           </ul>
         ) : (
-          <p className="lead-text">
-            Ближайшие даты появятся здесь. Чтобы не пропустить, подпишитесь на{' '}
-            <a href="https://t.me/leshkoA">канал в Telegram</a>.
-          </p>
-        )}
-        {past.length > 0 && (
-          <>
-            <h2 className="section-title" style={{ marginTop: '5rem' }}>
-              Уже прошли
-            </h2>
-            <ul className="events">
-              {past.map((e) => (
-                <li key={e.id}>
-                  <Link className="event-row" href={`/afisha/${e.slug}`}>
-                    <span className="event-date">{fmt(e.startsAt)}</span>
-                    <span>
-                      <h3>{e.title}</h3>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </>
+          a.emptyText && <p className="t-lead" style={{ marginTop: 16 }}>{a.emptyText}</p>
         )}
       </section>
+      {past.length > 0 && (
+        <section className="pad section">
+          {a.pastLabel && <Mono>{a.pastLabel}</Mono>}
+          <ul className="list">
+            {past.map((e) => (
+              <ListRow key={e.id} href={`/afisha/${e.slug}`} meta={dateLong(e.startsAt)} title={e.title} aside={e.venue} muted />
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   )
 }

@@ -3,11 +3,17 @@
 import { headers } from 'next/headers'
 
 import { eventTypeOptions } from '@/fields/options'
-import { getClient } from '@/lib/cms'
+import { getClient, getSettings } from '@/lib/cms'
 import { CONSENT_TEXT } from '@/lib/consent'
 
 export type LeadValues = Partial<Record<'name' | 'contact' | 'eventType' | 'date' | 'guests' | 'message', string>>
-export type LeadState = { ok: boolean; message: string; errors?: Record<string, string>; values?: LeadValues } | null
+/** code: ok — сохранено, invalid — поля с ошибками, error — сбой или частые заявки (текст ошибки из настроек) */
+export type LeadState = {
+  ok: boolean
+  code: 'ok' | 'invalid' | 'error'
+  errors?: Record<string, string>
+  values?: LeadValues
+} | null
 
 // Простая защита от спама: не чаще 3 заявок за 10 минут с одного IP (в памяти процесса)
 const hits = new Map<string, number[]>()
@@ -23,14 +29,14 @@ const str = (v: FormDataEntryValue | null, max = 500) => (typeof v === 'string' 
 
 export async function submitLead(_prev: LeadState, form: FormData): Promise<LeadState> {
   // Ловушка для ботов: поле скрыто от людей
-  if (str(form.get('company'))) return { ok: true, message: 'Спасибо! Заявка отправлена.' }
+  if (str(form.get('company'))) return { ok: true, code: 'ok' }
 
   const h = await headers()
   const ip = (h.get('x-forwarded-for') || h.get('x-real-ip') || 'local').split(',')[0].trim()
   if (rateLimited(ip)) {
     return {
       ok: false,
-      message: 'Слишком много заявок подряд. Напишите мне в Telegram — отвечу там.',
+      code: 'error',
       values: { name: str(form.get('name'), 80), contact: str(form.get('contact'), 120) },
     }
   }
@@ -50,10 +56,12 @@ export async function submitLead(_prev: LeadState, form: FormData): Promise<Lead
     errors.contact = 'Телефон из 10–11 цифр или ник в Telegram'
   }
   if (!consent) errors.consent = 'Без согласия я не смогу обработать заявку'
-  if (Object.keys(errors).length) return { ok: false, message: 'Проверьте отмеченные поля.', errors, values }
+  if (Object.keys(errors).length) return { ok: false, code: 'invalid', errors, values }
 
   try {
     const payload = await getClient()
+    // В заявку сохраняется тот же текст согласия, что посетитель видел у галочки (152-ФЗ)
+    const consentText = (await getSettings()).form?.consentText || CONSENT_TEXT
     await payload.create({
       collection: 'leads',
       overrideAccess: true,
@@ -69,14 +77,14 @@ export async function submitLead(_prev: LeadState, form: FormData): Promise<Lead
         page: str(form.get('page'), 300),
         utm: str(form.get('utm'), 300),
         consent: true,
-        consentText: CONSENT_TEXT,
+        consentText,
         consentAt: new Date().toISOString(),
       },
     })
-    return { ok: true, message: 'Заявка у меня. Отвечу в течение дня — обычно быстрее.' }
+    return { ok: true, code: 'ok' }
   } catch (e) {
     console.error('[lead] save failed', e)
-    return { ok: false, message: 'Не получилось отправить. Напишите мне в Telegram — так даже быстрее.', values }
+    return { ok: false, code: 'error', values }
   }
 }
 

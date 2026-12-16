@@ -1,52 +1,66 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
-import { Blocks } from '@/components/Blocks'
+import { faqItems, RenderBlocks, startsWithHero } from '@/components/blocks'
 import { JsonLd } from '@/components/JsonLd'
-import { LeadForm } from '@/components/LeadForm'
 import { mediaUrl } from '@/components/MediaImg'
-import { getService, getServices, siteUrl } from '@/lib/cms'
+import { PageHead } from '@/components/PageHead'
+import { getHome, getPage, getPages, getService, getServices, getSettings, isDraft, siteUrl } from '@/lib/cms'
+import { defaults } from '@/lib/defaults'
 
 export const revalidate = 3600
 export const dynamicParams = true
 
 type Props = { params: Promise<{ slug: string }> }
 
+/** Адрес «/{slug}» — это услуга (посадочная) или страница из «Страниц» */
+const load = async (slug: string) => {
+  const service = await getService(slug)
+  if (service) return { kind: 'service' as const, doc: service }
+  const page = await getPage(slug)
+  return page ? { kind: 'page' as const, doc: page } : null
+}
+
 export async function generateStaticParams() {
-  return (await getServices()).filter((s) => s.slug).map((s) => ({ slug: s.slug as string }))
+  const [services, pages] = await Promise.all([getServices(), getPages()])
+  return [...services, ...pages].filter((d) => d.slug).map((d) => ({ slug: d.slug as string }))
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const s = await getService((await params).slug)
-  if (!s) return {}
-  const img = mediaUrl(s.meta?.image) || mediaUrl(s.cover)
+  const hit = await load((await params).slug)
+  if (!hit) return {}
+  const d = hit.doc
+  const img = mediaUrl(d.meta?.image) || (hit.kind === 'service' ? mediaUrl(hit.doc.cover) : null)
   return {
-    title: s.meta?.title || s.title,
-    description: s.meta?.description || s.excerpt || undefined,
-    alternates: { canonical: `/${s.slug}` },
+    title: d.meta?.title || d.title,
+    description: d.meta?.description || (hit.kind === 'service' ? hit.doc.excerpt : undefined) || undefined,
+    alternates: { canonical: `/${d.slug}` },
     openGraph: img ? { images: [img] } : undefined,
   }
 }
 
-export default async function ServicePage({ params }: Props) {
-  const service = await getService((await params).slug)
-  if (!service) notFound()
-  const blocks = service.layout ?? []
-  const hasHero = blocks[0]?.blockType === 'hero'
-  const hasCta = blocks.some((b) => b.blockType === 'cta')
-  const faq = blocks.flatMap((b) => (b.blockType === 'faq' ? (b.items ?? []) : []))
+export default async function SlugPage({ params }: Props) {
+  const hit = await load((await params).slug)
+  if (!hit) notFound()
+  const [settings, home, draft] = await Promise.all([getSettings(), getHome(), isDraft()])
+  const words = (home.codeWords?.length ? home.codeWords : defaults.codeWords).map((w) => w.word.toUpperCase())
+  const blocks = hit.doc.layout ?? []
+  const service = hit.kind === 'service' ? hit.doc : null
+  const faq = faqItems(blocks)
+  const name = settings.siteName || 'Антон Лешко'
 
-  const ld: Record<string, unknown>[] = [
-    {
+  const ld: Record<string, unknown>[] = []
+  if (service) {
+    ld.push({
       '@context': 'https://schema.org',
       '@type': 'Service',
       name: service.title,
       description: service.excerpt || undefined,
-      areaServed: ['Челябинск', 'Челябинская область'],
-      provider: { '@type': 'Person', name: 'Антон Лешко', url: siteUrl },
+      areaServed: settings.workArea || defaults.workArea,
+      provider: { '@type': 'Person', name, url: siteUrl },
       url: `${siteUrl}/${service.slug}`,
-    },
-  ]
+    })
+  }
   if (faq.length) {
     ld.push({
       '@context': 'https://schema.org',
@@ -61,22 +75,9 @@ export default async function ServicePage({ params }: Props) {
 
   return (
     <>
-      <JsonLd data={ld} />
-      {!hasHero && (
-        <section className="wrap page-hero">
-          <h1>{service.title}</h1>
-          {service.excerpt && <p className="lead-text">{service.excerpt}</p>}
-        </section>
-      )}
-      <Blocks blocks={blocks} service={service} />
-      {!hasCta && (
-        <section id="contact" className="section">
-          <div className="wrap contact">
-            <h2 className="section-title">Проверим, свободна ли ваша дата?</h2>
-            <LeadForm defaultType={service.eventType} />
-          </div>
-        </section>
-      )}
+      {ld.length > 0 && <JsonLd data={ld} />}
+      {!startsWithHero(blocks) && <PageHead title={hit.doc.title} intro={service?.excerpt} />}
+      <RenderBlocks blocks={blocks} ctx={{ settings, words, draft, service }} />
     </>
   )
 }

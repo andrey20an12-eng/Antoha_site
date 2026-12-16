@@ -1,15 +1,18 @@
-import Link from 'next/link'
+import { PageHead } from '@/components/PageHead'
+import { Button } from '@/components/ui/Button'
+import { getSettings } from '@/lib/cms'
+import { resolveLink } from '@/lib/links'
 
-export default function NotFound() {
+/** 404: тексты — «Настройки сайта → Страница 404» */
+export default async function NotFound() {
+  const s = await getSettings()
+  const nf = s.notFound ?? {}
   return (
-    <section className="wrap page-hero">
-      <h1>Такой страницы нет</h1>
-      <p className="lead-text">Возможно, ссылка устарела. Начните с главной — там всё самое важное.</p>
-      <div className="hero-actions">
-        <Link className="btn btn-primary" href="/">
-          На главную
-        </Link>
+    <>
+      <PageHead label="404" title={nf.title || '404'} intro={nf.text} />
+      <div className="pad section">
+        <Button link={resolveLink(nf.button, s) ?? { href: '/', label: '←', external: false }} variant="accent" size="lg" />
       </div>
-    </section>
+    </>
   )
 }

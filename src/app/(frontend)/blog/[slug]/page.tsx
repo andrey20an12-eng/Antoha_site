@@ -3,8 +3,10 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
 import { JsonLd } from '@/components/JsonLd'
-import { MediaImg } from '@/components/MediaImg'
-import { getPost, getPosts, siteUrl } from '@/lib/cms'
+import { MediaImg, mediaUrl } from '@/components/MediaImg'
+import { Mono } from '@/components/ui/Mono'
+import { dateLong } from '@/lib/dates'
+import { getPost, getPosts, getSettings, siteUrl } from '@/lib/cms'
 
 export const revalidate = 3600
 export const dynamicParams = true
@@ -26,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function PostPage({ params }: Props) {
-  const post = await getPost((await params).slug)
+  const [post, settings] = await Promise.all([getPost((await params).slug), getSettings()])
   if (!post) notFound()
   return (
     <article>
@@ -37,20 +39,25 @@ export default async function PostPage({ params }: Props) {
           headline: post.title,
           datePublished: post.publishedAt || post.createdAt,
           dateModified: post.updatedAt,
-          author: { '@type': 'Person', name: 'Антон Лешко', url: siteUrl },
+          author: { '@type': 'Person', name: settings.siteName || 'Антон Лешко', url: siteUrl },
           mainEntityOfPage: `${siteUrl}/blog/${post.slug}`,
         }}
       />
-      <header className="wrap page-hero">
-        <h1>{post.title}</h1>
-        {post.excerpt && <p className="lead-text">{post.excerpt}</p>}
+      <header className="page-head pad">
+        <Mono>{dateLong(post.publishedAt || post.createdAt)}</Mono>
+        <h1 className="t-display rise" style={{ fontSize: 'clamp(40px, 6vw, 96px)' }}>
+          {post.title}
+        </h1>
+        {post.excerpt && <p className="t-lead rise rise--2">{post.excerpt}</p>}
       </header>
-      {post.cover && (
-        <div className="wrap">
-          <MediaImg media={post.cover} priority sizes="(max-width: 1240px) 100vw, 1240px" />
+      {mediaUrl(post.cover) && (
+        <div className="pad section">
+          <div className="frame frame--16x9">
+            <MediaImg media={post.cover} fill priority sizes="100vw" />
+          </div>
         </div>
       )}
-      <div className="wrap section">
+      <div className="pad section">
         <RichText className="prose" data={post.content} />
       </div>
     </article>
