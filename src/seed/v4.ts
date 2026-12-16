@@ -12,15 +12,10 @@ import { getPayload, type Payload } from 'payload'
 import { defaults } from '../lib/defaults'
 import type { Service } from '../payload-types'
 
-const ctx = { disableRevalidate: true }
+import { moreLandings, pages, pastEvents, posts } from './content'
+import { anchor, contact, dateCheck, route, steps } from './helpers'
 
-const anchor = (label: string, a: string) => ({ label, type: 'anchor' as const, anchor: a })
-const contact = (label: string, c: 'telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') => ({
-  label,
-  type: 'contact' as const,
-  contact: c,
-})
-const route = (label: string, r: '/' | '/afisha' | '/blog' | '/privacy') => ({ label, type: 'route' as const, route: r })
+const ctx = { disableRevalidate: true }
 
 const services = [
   {
@@ -66,35 +61,8 @@ const clients = [
   { name: 'Балтика', order: 10 },
   { name: 'Челзнак', order: 20 },
   { name: 'Т-Банк', order: 30 },
-  { name: 'Бизнес-клуб «Терра»', shortName: '«Терра»', guests: 700, order: 40 },
+  { name: 'Бизнес-клуб «Терра»', shortName: '«Терра»', caseTitle: 'Выпускной', order: 40 },
 ]
-
-const steps = [
-  { title: 'Заявка', text: 'Отвечу, свободен ли я', textMobile: 'свободен ли я' },
-  { title: 'Встреча', text: 'Узнаю вас и гостей', textMobile: 'узнаю вас' },
-  { title: 'Сценарий', text: 'Под вас, не шаблон', textMobile: 'не шаблон' },
-  { title: 'Договор', text: 'Предоплата — дата ваша', textMobile: 'дата ваша' },
-  { title: 'Праздник', text: 'Накладки — на мне', textMobile: 'накладки — на мне' },
-]
-
-const dateCheck = (weekday: '5' | '6', label: string) => ({
-  blockType: 'dateCheck' as const,
-  anchor: 'date',
-  label: '(06) Заявка',
-  heading: 'Свободна ли\nваша дата?',
-  datesLabel: label,
-  weekday,
-  count: 6,
-  freeLabel: 'свободно',
-  holdLabel: 'бронь',
-  busyLabel: 'занято',
-  hintText: 'Нажмите на дату — или укажите любую в заявке.',
-  freeText: '{date} свободно. Оставьте контакт — придержу дату за вами.',
-  holdText: 'На {date} уже есть предварительная бронь. Оставьте контакт — сообщу, если освободится.',
-  busyText: '{date} уже занято. Посмотрите соседние даты.',
-  showForm: true,
-  altLink: contact('или Telegram', 'telegram'),
-})
 
 /**
  * Посадочные «Свадьба» и «Корпоратив» из блоков. Только факты из брифа и голос бренда;
@@ -183,8 +151,7 @@ const landings: Record<string, { excerpt: string; layout: NonNullable<Service['l
         blockType: 'clientsMarquee',
         source: 'auto',
         label: '(01) Мне доверяли',
-        caption: '700 гостей в одном зале — бизнес-клуб «Терра»',
-        captionMobile: '700 гостей — «Терра»',
+        caption: 'Более 100 мероприятий с 2019 года',
       },
       {
         blockType: 'pains',
@@ -219,8 +186,8 @@ const landings: Record<string, { excerpt: string; layout: NonNullable<Service['l
         items: [
           { question: 'Работаете по договору?', answer: 'Да, всегда: договор и предоплата. Реквизиты — внизу сайта.' },
           {
-            question: 'Справитесь с большим залом?',
-            answer: 'Вёл поток на 700 человек в бизнес-клубе «Терра». Небольшие команды тоже люблю — там больше личного.',
+            question: 'С кем уже работали?',
+            answer: 'С командами Балтики, Челзнака, Т-Банка и бизнес-клуба «Терра».',
           },
           {
             question: 'Есть программа без конкурсов?',
@@ -244,6 +211,9 @@ const landings: Record<string, { excerpt: string; layout: NonNullable<Service['l
 async function upsertServices(payload: Payload) {
   for (const [i, s] of services.entries()) {
     const home = 'home' in s ? s.home : undefined
+    const extra = moreLandings[s.slug]
+    // Публикуем строки главной и всё, у чего есть посадочная
+    const publish = Boolean(home) || Boolean(landings[s.slug]) || Boolean(extra?.publish)
     const data = {
       title: s.title,
       slug: s.slug,
@@ -254,17 +224,38 @@ async function upsertServices(payload: Payload) {
       showOnHome: Boolean(home),
       homeOrder: home ?? 100,
       order: (i + 1) * 10,
-      // Посадочные без текста не публикуем, кроме четырёх строк главной: их наполнит этап 5
-      _status: home ? ('published' as const) : ('draft' as const),
+      _status: publish ? ('published' as const) : ('draft' as const),
       ...(landings[s.slug] ?? {}),
+      ...(extra ? { excerpt: extra.excerpt, layout: extra.layout } : {}),
     }
     const found = await payload.find({ collection: 'services', where: { slug: { equals: s.slug } }, limit: 1, draft: true })
     if (found.docs[0]) {
-      await payload.update({ collection: 'services', id: found.docs[0].id, data, context: ctx, draft: !home })
+      await payload.update({ collection: 'services', id: found.docs[0].id, data, context: ctx, draft: !publish })
     } else {
-      await payload.create({ collection: 'services', data, context: ctx, draft: !home })
+      await payload.create({ collection: 'services', data, context: ctx, draft: !publish })
     }
   }
+}
+
+/** Ищет документ по адресу (вместе с черновиками) и создаёт или обновляет его */
+async function upsert<C extends 'pages' | 'events' | 'posts'>(
+  payload: Payload,
+  collection: C,
+  slug: string,
+  data: Record<string, unknown>,
+  publish: boolean,
+) {
+  const found = await payload.find({ collection, where: { slug: { equals: slug } }, limit: 1, draft: true })
+  const body = { ...data, slug, _status: publish ? 'published' : 'draft' } as never
+  if (found.docs[0]) await payload.update({ collection, id: found.docs[0].id, data: body, context: ctx, draft: !publish })
+  else await payload.create({ collection, data: body, context: ctx, draft: !publish })
+}
+
+async function upsertContent(payload: Payload) {
+  for (const pg of pages) await upsert(payload, 'pages', pg.slug, { title: pg.title, layout: pg.layout }, pg.publish)
+  // Прошедшие события — в архив афиши, полоской на главной не показываются
+  for (const ev of pastEvents) await upsert(payload, 'events', ev.slug as string, { ...ev, showOnHome: false }, true)
+  for (const post of posts) await upsert(payload, 'posts', post.slug as string, post, true)
 }
 
 async function upsertClients(payload: Payload) {
@@ -284,12 +275,18 @@ async function seed() {
 
   await upsertServices(payload)
   await upsertClients(payload)
+  await upsertContent(payload)
 
   await payload.updateGlobal({
     slug: 'settings',
     context: ctx,
     data: {
       accent: '#2F3CFF',
+      // Телефон из профиля TenChat — уточнить у Антона, актуален ли
+      phone: '+7 968 125-65-12',
+      telegram: 'antoniosvoboda',
+      telegramChannel: 'leshkoA',
+      workArea: 'Челябинск и Челябинская область, выезды за город',
       form: {
         nameLabel: 'Имя',
         contactLabel: 'Телефон или Telegram',
@@ -310,7 +307,7 @@ async function seed() {
           { label: 'Детский праздник', value: 'kids' },
           { label: 'Игры', value: 'games' },
         ],
-        consentLinkText: 'политике конфиденциальности',
+        consentLinkText: 'политикой конфиденциальности',
         submitText: 'Отправить заявку',
         sendingText: 'Отправляю…',
         successTitle: 'Заявка у меня',
@@ -389,7 +386,15 @@ async function seed() {
     context: ctx,
     data: {
       _status: 'published',
-      codeWords: defaults.codeWords,
+      codeWords: [
+        ...defaults.codeWords,
+        {
+          word: 'СВАДЬБА',
+          message: 'Этим словом записываются на мою фейковую свадьбу. Следите за афишей!',
+          linkLabel: 'Открыть афишу',
+          linkUrl: '/afisha',
+        },
+      ],
       layout: [
         {
           blockType: 'heroVideo',
@@ -422,8 +427,7 @@ async function seed() {
           blockType: 'clientsMarquee',
           source: 'auto',
           label: '(02) Мне доверяли',
-          caption: '700 гостей в одном зале — бизнес-клуб «Терра»',
-          captionMobile: '700 гостей в одном зале — «Терра»',
+          caption: 'Более 100 мероприятий с 2019 года',
         },
         {
           blockType: 'showreel',
