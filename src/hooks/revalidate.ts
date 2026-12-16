@@ -19,8 +19,17 @@ const revalidateAll = async (reason: string) => {
   }
 }
 
-export const revalidateAfterChange: CollectionAfterChangeHook = async ({ doc, collection, context }) => {
-  if (!context?.disableRevalidate) await revalidateAll(collection.slug)
+type WithStatus = { _status?: 'draft' | 'published' | null } | null | undefined
+
+/**
+ * Автосохранение черновика не меняет опубликованную версию — кэш не трогаем.
+ * Сбрасываем при публикации и при снятии с публикации.
+ */
+const affectsSite = (doc: WithStatus, previousDoc: WithStatus) =>
+  doc?._status !== 'draft' || previousDoc?._status === 'published'
+
+export const revalidateAfterChange: CollectionAfterChangeHook = async ({ doc, previousDoc, collection, context }) => {
+  if (!context?.disableRevalidate && affectsSite(doc, previousDoc)) await revalidateAll(collection.slug)
   return doc
 }
 
@@ -29,8 +38,8 @@ export const revalidateAfterDelete: CollectionAfterDeleteHook = async ({ doc, co
   return doc
 }
 
-export const revalidateGlobal: GlobalAfterChangeHook = async ({ doc, global, context }) => {
-  if (!context?.disableRevalidate) await revalidateAll(global.slug)
+export const revalidateGlobal: GlobalAfterChangeHook = async ({ doc, previousDoc, global, context }) => {
+  if (!context?.disableRevalidate && affectsSite(doc, previousDoc)) await revalidateAll(global.slug)
   return doc
 }
 

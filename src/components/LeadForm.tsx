@@ -30,6 +30,7 @@ export function LeadForm({ defaultType, compact = false }: { defaultType?: strin
       .filter((k) => params.get(k))
       .map((k) => `${k}=${params.get(k)}`)
       .join('&')
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- форма переписывается на этапе 4
     setMeta({ page: location.pathname, utm })
   }, [])
 

@@ -67,8 +67,7 @@ export interface Config {
   };
   blocks: {};
   collections: {
-    leads: Lead;
-    dates: CalendarDate;
+    pages: Page;
     services: Service;
     packages: Package;
     events: Event;
@@ -76,16 +75,18 @@ export interface Config {
     clients: Client;
     posts: Post;
     media: Media;
+    leads: Lead;
+    dates: CalendarDate;
     users: User;
     'payload-kv': PayloadKv;
+    'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
   };
   collectionsJoins: {};
   collectionsSelect: {
-    leads: LeadsSelect<false> | LeadsSelect<true>;
-    dates: DatesSelect<false> | DatesSelect<true>;
+    pages: PagesSelect<false> | PagesSelect<true>;
     services: ServicesSelect<false> | ServicesSelect<true>;
     packages: PackagesSelect<false> | PackagesSelect<true>;
     events: EventsSelect<false> | EventsSelect<true>;
@@ -93,8 +94,11 @@ export interface Config {
     clients: ClientsSelect<false> | ClientsSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
+    leads: LeadsSelect<false> | LeadsSelect<true>;
+    dates: DatesSelect<false> | DatesSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
+    'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
@@ -105,10 +109,14 @@ export interface Config {
   fallbackLocale: null;
   globals: {
     home: Home;
+    header: Header;
+    footer: Footer;
     settings: Setting;
   };
   globalsSelect: {
     home: HomeSelect<false> | HomeSelect<true>;
+    header: HeaderSelect<false> | HeaderSelect<true>;
+    footer: FooterSelect<false> | FooterSelect<true>;
     settings: SettingsSelect<false> | SettingsSelect<true>;
   };
   locale: null;
@@ -117,7 +125,13 @@ export interface Config {
   };
   user: User;
   jobs: {
-    tasks: unknown;
+    tasks: {
+      schedulePublish: TaskSchedulePublish;
+      inline: {
+        input: unknown;
+        output: unknown;
+      };
+    };
     workflows: unknown;
   };
 }
@@ -140,75 +154,592 @@ export interface UserAuthOperations {
   };
 }
 /**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "leads".
- */
-export interface Lead {
-  id: number;
-  status?: ('new' | 'in_progress' | 'contract' | 'rejected') | null;
-  managerNote?: string | null;
-  name: string;
-  contact: string;
-  eventType?: ('wedding' | 'corporate' | 'birthday' | 'graduation' | 'gender' | 'kids' | 'games' | 'other') | null;
-  date?: string | null;
-  guests?: number | null;
-  message?: string | null;
-  page?: string | null;
-  utm?: string | null;
-  consent: boolean;
-  consentText?: string | null;
-  consentAt?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Отмечайте занятые и забронированные даты — работает кнопка «Проверить дату» на сайте.
+ * О себе, Цены, Подарочный сертификат, Партнёрам, Контакты, Игры, Под ключ, «Спасибо за заявку»…
  *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "dates".
+ * via the `definition` "pages".
  */
-export interface CalendarDate {
+export interface Page {
   id: number;
-  date: string;
-  status: 'busy' | 'hold' | 'free';
-  note?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Отдельная страница под каждую услугу: свадьба, корпоратив, юбилей…
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "services".
- */
-export interface Service {
-  id: number;
+  /**
+   * Для списка в админке и хлебных крошек. Заголовок на сайте задаётся в первом блоке. Пример: «Подарочный сертификат». До 60 символов.
+   */
   title: string;
   /**
-   * Латиницей через дефис. Если оставить пустым, соберётся из заголовка.
+   * Латиницей через дефис, например «vedushchiy-na-svadbu». Пусто — соберётся из заголовка.
    */
   slug?: string | null;
-  eventType: 'wedding' | 'corporate' | 'birthday' | 'graduation' | 'gender' | 'kids' | 'games' | 'other';
-  excerpt?: string | null;
-  cover?: (number | null) | Media;
-  order?: number | null;
   layout?:
     | (
         | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Мелкая строка над заголовком. Если ниже заданы сменяющиеся слова, они встанут в конце этой строки. Пример: «Ведущий мероприятий в Челябинске · на». До 70 символов.
+             */
             eyebrow?: string | null;
+            /**
+             * Пусто — как на компьютере. Пример: «Ведущий в Челябинске · с 2019». До 40 символов.
+             */
+            eyebrowMobile?: string | null;
+            /**
+             * Меняются по кругу каждые 2,4 секунды. Пример: свадьбу, корпоратив, юбилей, выпускной.
+             */
+            rotatingWords?:
+              | {
+                  /**
+                   * Пример: «свадьбу». До 16 символов.
+                   */
+                  word: string;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * Огромными буквами капсом. Чем короче, тем сильнее. Пример: «Чувствую зал». До 28 символов.
+             */
+            title: string;
+            /**
+             * Пример: «Свадьбы, корпоративы, юбилеи. Весело без пошлости, активно в меру.». До 120 символов.
+             */
+            subtitle?: string | null;
+            primary?: {
+              /**
+               * Текст ссылки или кнопки. Пример: «Проверить свободную дату». До 32 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            /**
+             * Пусто — ссылки не будет.
+             */
+            secondary?: {
+              /**
+               * Текст ссылки или кнопки. Пример: «или написать в Telegram». До 40 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            /**
+             * mp4 или webm, 8–12 секунд, без звука или с тихим звуком, до 8 МБ. Ч/б, светлый ключ.
+             */
+            video?: (number | null) | Media;
+            /**
+             * Пусто — на телефоне покажется то же видео.
+             */
+            videoMobile?: (number | null) | Media;
+            /**
+             * Кадр, который виден, пока видео грузится. Тоже ч/б.
+             */
+            poster?: (number | null) | Media;
+            showSound?: boolean | null;
+            /**
+             * Пример: «Без звука». До 20 символов.
+             */
+            soundOffText?: string | null;
+            /**
+             * Пример: «Звук включён». До 20 символов.
+             */
+            soundOnText?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'heroVideo';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(01) Что я веду». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Наведите — покажу». До 30 символов.
+             */
+            hint?: string | null;
+            source?: ('auto' | 'manual') | null;
+            /**
+             * Порядок здесь = порядок на сайте. Перетаскивайте, чтобы поменять.
+             */
+            services?: (number | Service)[] | null;
+            /**
+             * Пример: «А ещё: выпускные · гендер-пати · детские праздники от 8 лет · под ключ с диджеем, декором и съёмкой». До 160 символов.
+             */
+            more?: string | null;
+            /**
+             * Пусто — как на компьютере. До 90 символов.
+             */
+            moreMobile?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'formatsList';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пример: «Профессионализм — это когда гости не замечают накладок.». До 140 символов.
+             */
+            text: string;
+            /**
+             * Пример: «А вы помните, что чувствовали.». До 80 символов.
+             */
+            muted?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'statement';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            source?: ('auto' | 'manual') | null;
+            clients?: (number | Client)[] | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(02) Мне доверяли». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Только реальные цифры. Пример: «700 гостей в одном зале — бизнес-клуб «Терра»». До 60 символов.
+             */
+            caption?: string | null;
+            /**
+             * Пусто — как на компьютере. До 40 символов.
+             */
+            captionMobile?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'clientsMarquee';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Длинное видео лучше давать ссылкой: сайт останется быстрым.
+             */
+            videoSource?: ('embed' | 'upload') | null;
+            embedUrl?: string | null;
+            video?: (number | null) | Media;
+            /**
+             * Ч/б кадр 16:8. Видео загрузится только после нажатия на play.
+             */
+            poster?: (number | null) | Media;
+            /**
+             * Пример: «Смотреть, как это было». До 32 символов.
+             */
+            buttonText?: string | null;
+            reviewMode?: ('auto' | 'manual' | 'none') | null;
+            /**
+             * Видны только отзывы с отметкой «реальный». Непроверенные на сайт не попадают.
+             */
+            review?: (number | null) | Review;
+            /**
+             * Пусто — кнопки не будет.
+             */
+            allReviews?: {
+              /**
+               * Текст ссылки или кнопки. Пример: «Все отзывы на Яндекс Картах». До 32 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'showreel';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(03) Как я работаю». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Как мы работаем». До 60 символов.
+             */
+            heading?: string | null;
+            steps?:
+              | {
+                  /**
+                   * Пример: «Договор». До 16 символов.
+                   */
+                  title: string;
+                  /**
+                   * Пример: «Предоплата — дата ваша». До 40 символов.
+                   */
+                  text?: string | null;
+                  /**
+                   * Пример: «дата ваша». До 22 символов.
+                   */
+                  textMobile?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            highlightLast?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'process';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(04) Заявка». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Перенос строки (Enter) сохранится на компьютере. Пример: «Свободна ли ваша дата?». До 40 символов.
+             */
             heading: string;
+            /**
+             * Пример: «Ближайшие субботы». До 30 символов.
+             */
+            datesLabel?: string | null;
+            weekday?: ('5' | '6' | '0') | null;
+            count?: number | null;
+            /**
+             * Пример: «свободно». До 12 символов.
+             */
+            freeLabel?: string | null;
+            /**
+             * Пример: «бронь». До 12 символов.
+             */
+            holdLabel?: string | null;
+            /**
+             * Пример: «занято». До 12 символов.
+             */
+            busyLabel?: string | null;
+            /**
+             * Пример: «Нажмите на субботу — или укажите любую дату в заявке.». До 90 символов.
+             */
+            hintText?: string | null;
+            /**
+             * {date} заменится на выбранную дату. Пример: «{date} свободно. Оставьте контакт — придержу дату за вами.». До 90 символов.
+             */
+            freeText?: string | null;
+            /**
+             * Пример: «На {date} уже есть предварительная бронь. Оставьте контакт — сообщу, если освободится.». До 90 символов.
+             */
+            holdText?: string | null;
+            /**
+             * Пример: «{date} уже занято. Посмотрите соседние даты.». До 90 символов.
+             */
+            busyText?: string | null;
+            showForm?: boolean | null;
+            /**
+             * Пусто — ссылки не будет.
+             */
+            altLink?: {
+              /**
+               * Текст ссылки или кнопки. Пример: «или Telegram». До 24 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'dateCheck';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            source?: ('auto' | 'manual') | null;
+            event?: (number | null) | Event;
+            /**
+             * Пусто — подписи не будет. Пример: «Ближайшее событие». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Записаться». До 20 символов.
+             */
+            ctaText?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'eventStrip';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(05) Как это выглядит». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Как это выглядит». До 60 символов.
+             */
+            heading?: string | null;
+            layout?: ('grid' | 'strip' | 'feature') | null;
+            /**
+             * Стиль v4: только ч/б. Цветные фото станут чёрно-белыми на сайте.
+             */
+            grayscale?: boolean | null;
+            images?:
+              | {
+                  image: number | Media;
+                  /**
+                   * Пример: «Свадьба в «Александре», декабрь 2026». До 60 символов.
+                   */
+                  caption?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'gallery';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пример: «Ведущий на свадьбу · Челябинск». До 70 символов.
+             */
+            eyebrow?: string | null;
+            /**
+             * Пример: «Свадьба без тамады из 2005-го». До 40 символов.
+             */
+            heading: string;
+            /**
+             * До 160 символов.
+             */
             subheading?: string | null;
+            /**
+             * Ч/б, светлый ключ.
+             */
             image?: (number | null) | Media;
-            ctaLabel?: string | null;
+            primary?: {
+              /**
+               * Текст ссылки или кнопки. Пример: «Проверить свободную дату». До 32 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
             id?: string | null;
             blockName?: string | null;
             blockType: 'hero';
           }
         | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(01) Чего вы боитесь». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Чего вы боитесь — и правильно». До 60 символов.
+             */
             heading?: string | null;
             items?:
               | {
+                  /**
+                   * Пример: «Пошлые конкурсы». До 60 символов.
+                   */
                   title: string;
+                  /**
+                   * До 200 символов.
+                   */
                   answer?: string | null;
                   id?: string | null;
                 }[]
@@ -218,6 +749,21 @@ export interface Service {
             blockType: 'pains';
           }
         | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(02) Обо мне». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Обо мне». До 60 символов.
+             */
             heading?: string | null;
             body?: {
               root: {
@@ -239,52 +785,153 @@ export interface Service {
             blockType: 'content';
           }
         | {
-            heading?: string | null;
-            steps?:
-              | {
-                  title: string;
-                  text?: string | null;
-                  id?: string | null;
-                }[]
-              | null;
-            id?: string | null;
-            blockName?: string | null;
-            blockType: 'process';
-          }
-        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(03) Видео». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Как это было». До 60 символов.
+             */
             heading?: string | null;
             url: string;
             poster?: (number | null) | Media;
+            /**
+             * До 80 символов.
+             */
             caption?: string | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'video';
           }
         | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(04) Отзывы». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Что говорят после праздника». До 60 символов.
+             */
             heading?: string | null;
             /**
-             * Пусто — покажутся свежие отзывы по типу этой услуги.
+             * Пусто — свежие проверенные отзывы по типу этой услуги.
              */
             reviews?: (number | Review)[] | null;
+            /**
+             * Пусто — кнопки не будет.
+             */
+            allReviews?: {
+              /**
+               * Текст ссылки или кнопки. До 32 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
             id?: string | null;
             blockName?: string | null;
             blockType: 'reviews';
           }
         | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(05) Пакеты». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Пакеты». До 60 символов.
+             */
             heading?: string | null;
             /**
-             * Пусто — покажутся пакеты, привязанные к этой услуге.
+             * Пусто — пакеты, привязанные к этой услуге.
              */
             packages?: (number | Package)[] | null;
+            /**
+             * Пример: «Выезд по области — по договорённости.». До 160 символов.
+             */
+            note?: string | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'packages';
           }
         | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(06) Вопросы». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Частые вопросы». До 60 символов.
+             */
             heading?: string | null;
+            /**
+             * Попадают в разметку FAQ для Яндекса и Google.
+             */
             items?:
               | {
+                  /**
+                   * До 120 символов.
+                   */
                   question: string;
+                  /**
+                   * До 600 символов.
+                   */
                   answer: string;
                   id?: string | null;
                 }[]
@@ -294,8 +941,58 @@ export interface Service {
             blockType: 'faq';
           }
         | {
-            heading?: string | null;
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пример: «Проверим, свободна ли ваша дата?». До 50 символов.
+             */
+            heading: string;
+            /**
+             * До 200 символов.
+             */
             text?: string | null;
+            button?: {
+              /**
+               * Текст ссылки или кнопки. Пример: «Написать в Telegram». До 32 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            showForm?: boolean | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'cta';
@@ -315,15 +1012,917 @@ export interface Service {
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * Посадочная под каждую услугу: свадьба, корпоратив, юбилей… Отсюда же — строки списка форматов на главной.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "services".
+ */
+export interface Service {
+  id: number;
+  /**
+   * Для админки и для Яндекса (title по умолчанию). Пример: «Ведущий на свадьбу». До 60 символов.
+   */
+  title: string;
+  /**
+   * Огромными буквами капсом. Пусто — название услуги. Пример: «Свадьбы». До 14 символов.
+   */
+  listName?: string | null;
+  /**
+   * Связывает услугу с заявками, отзывами и пакетами.
+   */
+  eventType: 'wedding' | 'corporate' | 'birthday' | 'graduation' | 'gender' | 'kids' | 'games' | 'other';
+  /**
+   * Пример: «Любимый формат». До 32 символов.
+   */
+  tag?: string | null;
+  /**
+   * Пусто — основная. Пример: «Без кринжа». До 22 символов.
+   */
+  tagShort?: string | null;
+  /**
+   * Всплывает при наведении на строку (на телефоне — миниатюра). Ч/б, вертикальное 4:5.
+   */
+  hoverImage?: (number | null) | Media;
+  excerpt?: string | null;
+  cover?: (number | null) | Media;
+  layout?:
+    | (
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Мелкая строка над заголовком. Если ниже заданы сменяющиеся слова, они встанут в конце этой строки. Пример: «Ведущий мероприятий в Челябинске · на». До 70 символов.
+             */
+            eyebrow?: string | null;
+            /**
+             * Пусто — как на компьютере. Пример: «Ведущий в Челябинске · с 2019». До 40 символов.
+             */
+            eyebrowMobile?: string | null;
+            /**
+             * Меняются по кругу каждые 2,4 секунды. Пример: свадьбу, корпоратив, юбилей, выпускной.
+             */
+            rotatingWords?:
+              | {
+                  /**
+                   * Пример: «свадьбу». До 16 символов.
+                   */
+                  word: string;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * Огромными буквами капсом. Чем короче, тем сильнее. Пример: «Чувствую зал». До 28 символов.
+             */
+            title: string;
+            /**
+             * Пример: «Свадьбы, корпоративы, юбилеи. Весело без пошлости, активно в меру.». До 120 символов.
+             */
+            subtitle?: string | null;
+            primary?: {
+              /**
+               * Текст ссылки или кнопки. Пример: «Проверить свободную дату». До 32 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            /**
+             * Пусто — ссылки не будет.
+             */
+            secondary?: {
+              /**
+               * Текст ссылки или кнопки. Пример: «или написать в Telegram». До 40 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            /**
+             * mp4 или webm, 8–12 секунд, без звука или с тихим звуком, до 8 МБ. Ч/б, светлый ключ.
+             */
+            video?: (number | null) | Media;
+            /**
+             * Пусто — на телефоне покажется то же видео.
+             */
+            videoMobile?: (number | null) | Media;
+            /**
+             * Кадр, который виден, пока видео грузится. Тоже ч/б.
+             */
+            poster?: (number | null) | Media;
+            showSound?: boolean | null;
+            /**
+             * Пример: «Без звука». До 20 символов.
+             */
+            soundOffText?: string | null;
+            /**
+             * Пример: «Звук включён». До 20 символов.
+             */
+            soundOnText?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'heroVideo';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(01) Что я веду». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Наведите — покажу». До 30 символов.
+             */
+            hint?: string | null;
+            source?: ('auto' | 'manual') | null;
+            /**
+             * Порядок здесь = порядок на сайте. Перетаскивайте, чтобы поменять.
+             */
+            services?: (number | Service)[] | null;
+            /**
+             * Пример: «А ещё: выпускные · гендер-пати · детские праздники от 8 лет · под ключ с диджеем, декором и съёмкой». До 160 символов.
+             */
+            more?: string | null;
+            /**
+             * Пусто — как на компьютере. До 90 символов.
+             */
+            moreMobile?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'formatsList';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пример: «Профессионализм — это когда гости не замечают накладок.». До 140 символов.
+             */
+            text: string;
+            /**
+             * Пример: «А вы помните, что чувствовали.». До 80 символов.
+             */
+            muted?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'statement';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            source?: ('auto' | 'manual') | null;
+            clients?: (number | Client)[] | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(02) Мне доверяли». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Только реальные цифры. Пример: «700 гостей в одном зале — бизнес-клуб «Терра»». До 60 символов.
+             */
+            caption?: string | null;
+            /**
+             * Пусто — как на компьютере. До 40 символов.
+             */
+            captionMobile?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'clientsMarquee';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Длинное видео лучше давать ссылкой: сайт останется быстрым.
+             */
+            videoSource?: ('embed' | 'upload') | null;
+            embedUrl?: string | null;
+            video?: (number | null) | Media;
+            /**
+             * Ч/б кадр 16:8. Видео загрузится только после нажатия на play.
+             */
+            poster?: (number | null) | Media;
+            /**
+             * Пример: «Смотреть, как это было». До 32 символов.
+             */
+            buttonText?: string | null;
+            reviewMode?: ('auto' | 'manual' | 'none') | null;
+            /**
+             * Видны только отзывы с отметкой «реальный». Непроверенные на сайт не попадают.
+             */
+            review?: (number | null) | Review;
+            /**
+             * Пусто — кнопки не будет.
+             */
+            allReviews?: {
+              /**
+               * Текст ссылки или кнопки. Пример: «Все отзывы на Яндекс Картах». До 32 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'showreel';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(03) Как я работаю». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Как мы работаем». До 60 символов.
+             */
+            heading?: string | null;
+            steps?:
+              | {
+                  /**
+                   * Пример: «Договор». До 16 символов.
+                   */
+                  title: string;
+                  /**
+                   * Пример: «Предоплата — дата ваша». До 40 символов.
+                   */
+                  text?: string | null;
+                  /**
+                   * Пример: «дата ваша». До 22 символов.
+                   */
+                  textMobile?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            highlightLast?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'process';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(04) Заявка». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Перенос строки (Enter) сохранится на компьютере. Пример: «Свободна ли ваша дата?». До 40 символов.
+             */
+            heading: string;
+            /**
+             * Пример: «Ближайшие субботы». До 30 символов.
+             */
+            datesLabel?: string | null;
+            weekday?: ('5' | '6' | '0') | null;
+            count?: number | null;
+            /**
+             * Пример: «свободно». До 12 символов.
+             */
+            freeLabel?: string | null;
+            /**
+             * Пример: «бронь». До 12 символов.
+             */
+            holdLabel?: string | null;
+            /**
+             * Пример: «занято». До 12 символов.
+             */
+            busyLabel?: string | null;
+            /**
+             * Пример: «Нажмите на субботу — или укажите любую дату в заявке.». До 90 символов.
+             */
+            hintText?: string | null;
+            /**
+             * {date} заменится на выбранную дату. Пример: «{date} свободно. Оставьте контакт — придержу дату за вами.». До 90 символов.
+             */
+            freeText?: string | null;
+            /**
+             * Пример: «На {date} уже есть предварительная бронь. Оставьте контакт — сообщу, если освободится.». До 90 символов.
+             */
+            holdText?: string | null;
+            /**
+             * Пример: «{date} уже занято. Посмотрите соседние даты.». До 90 символов.
+             */
+            busyText?: string | null;
+            showForm?: boolean | null;
+            /**
+             * Пусто — ссылки не будет.
+             */
+            altLink?: {
+              /**
+               * Текст ссылки или кнопки. Пример: «или Telegram». До 24 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'dateCheck';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            source?: ('auto' | 'manual') | null;
+            event?: (number | null) | Event;
+            /**
+             * Пусто — подписи не будет. Пример: «Ближайшее событие». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Записаться». До 20 символов.
+             */
+            ctaText?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'eventStrip';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(05) Как это выглядит». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Как это выглядит». До 60 символов.
+             */
+            heading?: string | null;
+            layout?: ('grid' | 'strip' | 'feature') | null;
+            /**
+             * Стиль v4: только ч/б. Цветные фото станут чёрно-белыми на сайте.
+             */
+            grayscale?: boolean | null;
+            images?:
+              | {
+                  image: number | Media;
+                  /**
+                   * Пример: «Свадьба в «Александре», декабрь 2026». До 60 символов.
+                   */
+                  caption?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'gallery';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пример: «Ведущий на свадьбу · Челябинск». До 70 символов.
+             */
+            eyebrow?: string | null;
+            /**
+             * Пример: «Свадьба без тамады из 2005-го». До 40 символов.
+             */
+            heading: string;
+            /**
+             * До 160 символов.
+             */
+            subheading?: string | null;
+            /**
+             * Ч/б, светлый ключ.
+             */
+            image?: (number | null) | Media;
+            primary?: {
+              /**
+               * Текст ссылки или кнопки. Пример: «Проверить свободную дату». До 32 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'hero';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(01) Чего вы боитесь». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Чего вы боитесь — и правильно». До 60 символов.
+             */
+            heading?: string | null;
+            items?:
+              | {
+                  /**
+                   * Пример: «Пошлые конкурсы». До 60 символов.
+                   */
+                  title: string;
+                  /**
+                   * До 200 символов.
+                   */
+                  answer?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'pains';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(02) Обо мне». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Обо мне». До 60 символов.
+             */
+            heading?: string | null;
+            body?: {
+              root: {
+                type: string;
+                children: {
+                  type: any;
+                  version: number;
+                  [k: string]: unknown;
+                }[];
+                direction: ('ltr' | 'rtl') | null;
+                format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+                indent: number;
+                version: number;
+              };
+              [k: string]: unknown;
+            } | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'content';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(03) Видео». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Как это было». До 60 символов.
+             */
+            heading?: string | null;
+            url: string;
+            poster?: (number | null) | Media;
+            /**
+             * До 80 символов.
+             */
+            caption?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'video';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(04) Отзывы». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Что говорят после праздника». До 60 символов.
+             */
+            heading?: string | null;
+            /**
+             * Пусто — свежие проверенные отзывы по типу этой услуги.
+             */
+            reviews?: (number | Review)[] | null;
+            /**
+             * Пусто — кнопки не будет.
+             */
+            allReviews?: {
+              /**
+               * Текст ссылки или кнопки. До 32 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'reviews';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(05) Пакеты». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Пакеты». До 60 символов.
+             */
+            heading?: string | null;
+            /**
+             * Пусто — пакеты, привязанные к этой услуге.
+             */
+            packages?: (number | Package)[] | null;
+            /**
+             * Пример: «Выезд по области — по договорённости.». До 160 символов.
+             */
+            note?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'packages';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(06) Вопросы». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Частые вопросы». До 60 символов.
+             */
+            heading?: string | null;
+            /**
+             * Попадают в разметку FAQ для Яндекса и Google.
+             */
+            items?:
+              | {
+                  /**
+                   * До 120 символов.
+                   */
+                  question: string;
+                  /**
+                   * До 600 символов.
+                   */
+                  answer: string;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'faq';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пример: «Проверим, свободна ли ваша дата?». До 50 символов.
+             */
+            heading: string;
+            /**
+             * До 200 символов.
+             */
+            text?: string | null;
+            button?: {
+              /**
+               * Текст ссылки или кнопки. Пример: «Написать в Telegram». До 32 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            showForm?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'cta';
+          }
+      )[]
+    | null;
+  meta?: {
+    title?: string | null;
+    description?: string | null;
+    /**
+     * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
+     */
+    image?: (number | null) | Media;
+  };
+  /**
+   * Латиницей через дефис, например «vedushchiy-na-svadbu». Пусто — соберётся из заголовка.
+   */
+  slug?: string | null;
+  /**
+   * Строка в списке форматов на главной.
+   */
+  showOnHome?: boolean | null;
+  /**
+   * Меньше — выше: 10, 20, 30…
+   */
+  homeOrder?: number | null;
+  /**
+   * Меньше — выше. Шаг 10 оставляет место для новых.
+   */
+  order?: number | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * Фото (jpg, png, webp) и короткие видео (mp4, webm). Стиль сайта — ч/б, светлый ключ.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".
  */
 export interface Media {
   id: number;
   /**
-   * Что на фото, своими словами. Нужно для Яндекса и незрячих посетителей.
+   * Что на фото или видео, своими словами. Пример: «Антон с микрофоном у свадебного стола, ч/б». Нужно для Яндекса и незрячих посетителей.
    */
   alt: string;
+  /**
+   * Кадр, который виден до загрузки видео.
+   */
+  poster?: (number | null) | Media;
+  /**
+   * Например: «Фото — Евгения Foxy». Покажется мелкой подписью, если блок это умеет.
+   */
+  credit?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -344,7 +1943,23 @@ export interface Media {
       filesize?: number | null;
       filename?: string | null;
     };
+    thumbAvif?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
     card?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+    cardAvif?: {
       url?: string | null;
       width?: number | null;
       height?: number | null;
@@ -360,56 +1975,15 @@ export interface Media {
       filesize?: number | null;
       filename?: string | null;
     };
+    wideAvif?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
   };
-}
-/**
- * Только реальные отзывы с подтверждённым источником. Выдуманные не публикуем.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "reviews".
- */
-export interface Review {
-  id: number;
-  author: string;
-  role?: string | null;
-  eventType?: ('wedding' | 'corporate' | 'birthday' | 'graduation' | 'gender' | 'kids' | 'games' | 'other') | null;
-  eventDate?: string | null;
-  text: string;
-  photo?: (number | null) | Media;
-  videoUrl?: string | null;
-  source: 'yandex' | '2gis' | 'gorko' | 'vk' | 'telegram' | 'direct';
-  sourceUrl?: string | null;
-  verified?: boolean | null;
-  /**
-   * Показывается, только если отмечено и это, и «реальный».
-   */
-  published?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "packages".
- */
-export interface Package {
-  id: number;
-  title: string;
-  service?: (number | null) | Service;
-  /**
-   * Только реальная цена от Антона. Пусто — на сайте будет «по запросу».
-   */
-  priceFrom?: number | null;
-  priceNote?: string | null;
-  features?:
-    | {
-        text: string;
-        id?: string | null;
-      }[]
-    | null;
-  highlighted?: boolean | null;
-  order?: number | null;
-  updatedAt: string;
-  createdAt: string;
 }
 /**
  * Фейковая свадьба, «Городской дозор» и другие свои события. Прошедшие сами уходят в архив.
@@ -421,7 +1995,7 @@ export interface Event {
   id: number;
   title: string;
   /**
-   * Латиницей через дефис. Если оставить пустым, соберётся из заголовка.
+   * Латиницей через дефис, например «vedushchiy-na-svadbu». Пусто — соберётся из заголовка.
    */
   slug?: string | null;
   startsAt: string;
@@ -452,6 +2026,10 @@ export interface Event {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * Ближайшее из отмеченных показывается полоской «Ближайшее событие».
+   */
+  showOnHome?: boolean | null;
   meta?: {
     title?: string | null;
     description?: string | null;
@@ -466,32 +2044,13 @@ export interface Event {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "clients".
- */
-export interface Client {
-  id: number;
-  name: string;
-  logo?: (number | null) | Media;
-  caseTitle?: string | null;
-  caseText?: string | null;
-  guests?: number | null;
-  /**
-   * Без галочки компания на сайте не появится.
-   */
-  publicAllowed?: boolean | null;
-  order?: number | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "posts".
  */
 export interface Post {
   id: number;
   title: string;
   /**
-   * Латиницей через дефис. Если оставить пустым, соберётся из заголовка.
+   * Латиницей через дефис, например «vedushchiy-na-svadbu». Пусто — соберётся из заголовка.
    */
   slug?: string | null;
   publishedAt?: string | null;
@@ -526,11 +2085,134 @@ export interface Post {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "clients".
+ */
+export interface Client {
+  id: number;
+  name: string;
+  /**
+   * Для бегущей строки на телефоне. Пусто — полное. Пример: ««Терра»». До 16 символов.
+   */
+  shortName?: string | null;
+  logo?: (number | null) | Media;
+  caseTitle?: string | null;
+  caseText?: string | null;
+  guests?: number | null;
+  /**
+   * Без галочки компания на сайте не появится.
+   */
+  publicAllowed?: boolean | null;
+  /**
+   * Работает только вместе с согласием выше.
+   */
+  showInMarquee?: boolean | null;
+  order?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Только реальные отзывы с подтверждённым источником. Выдуманные не публикуем.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reviews".
+ */
+export interface Review {
+  id: number;
+  author: string;
+  role?: string | null;
+  eventType?: ('wedding' | 'corporate' | 'birthday' | 'graduation' | 'gender' | 'kids' | 'games' | 'other') | null;
+  eventDate?: string | null;
+  text: string;
+  photo?: (number | null) | Media;
+  videoUrl?: string | null;
+  source: 'yandex' | '2gis' | 'gorko' | 'vk' | 'telegram' | 'direct';
+  sourceUrl?: string | null;
+  verified?: boolean | null;
+  /**
+   * Показывается, только если отмечено и это, и «реальный».
+   */
+  published?: boolean | null;
+  /**
+   * Одна фраза под шоурилом на главной. Если отмечено несколько — берётся самый свежий.
+   */
+  featured?: boolean | null;
+  /**
+   * Самая сильная фраза из этого отзыва, дословно. Пусто — начало текста отзыва. До 140 символов.
+   */
+  quote?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "packages".
+ */
+export interface Package {
+  id: number;
+  title: string;
+  service?: (number | null) | Service;
+  /**
+   * Только реальная цена от Антона. Пусто — на сайте будет «по запросу».
+   */
+  priceFrom?: number | null;
+  priceNote?: string | null;
+  features?:
+    | {
+        text: string;
+        id?: string | null;
+      }[]
+    | null;
+  highlighted?: boolean | null;
+  order?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "leads".
+ */
+export interface Lead {
+  id: number;
+  status?: ('new' | 'in_progress' | 'contract' | 'rejected') | null;
+  managerNote?: string | null;
+  name: string;
+  contact: string;
+  eventType?: ('wedding' | 'corporate' | 'birthday' | 'graduation' | 'gender' | 'kids' | 'games' | 'other') | null;
+  date?: string | null;
+  guests?: number | null;
+  message?: string | null;
+  page?: string | null;
+  utm?: string | null;
+  consent: boolean;
+  consentText?: string | null;
+  consentAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Отмечайте занятые и забронированные даты: чипы суббот на сайте обновятся сразу. Неотмеченная дата считается свободной.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "dates".
+ */
+export interface CalendarDate {
+  id: number;
+  date: string;
+  status: 'busy' | 'hold' | 'free';
+  note?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
 export interface User {
   id: number;
   name?: string | null;
+  /**
+   * Антону — «Редактор». Технические настройки меняет администратор.
+   */
   role: 'admin' | 'editor';
   updatedAt: string;
   createdAt: string;
@@ -571,18 +2253,106 @@ export interface PayloadKv {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs".
+ */
+export interface PayloadJob {
+  id: number;
+  /**
+   * Input data provided to the job
+   */
+  input?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  taskStatus?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  completedAt?: string | null;
+  totalTried?: number | null;
+  /**
+   * If hasError is true this job will not be retried
+   */
+  hasError?: boolean | null;
+  /**
+   * If hasError is true, this is the error that caused it
+   */
+  error?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Task execution log
+   */
+  log?:
+    | {
+        executedAt: string;
+        completedAt: string;
+        taskSlug: 'inline' | 'schedulePublish';
+        taskID: string;
+        input?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        output?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        state: 'failed' | 'succeeded';
+        error?:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  taskSlug?: ('inline' | 'schedulePublish') | null;
+  queue?: string | null;
+  waitUntil?: string | null;
+  processing?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-locked-documents".
  */
 export interface PayloadLockedDocument {
   id: number;
   document?:
     | ({
-        relationTo: 'leads';
-        value: number | Lead;
-      } | null)
-    | ({
-        relationTo: 'dates';
-        value: number | CalendarDate;
+        relationTo: 'pages';
+        value: number | Page;
       } | null)
     | ({
         relationTo: 'services';
@@ -611,6 +2381,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'media';
         value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'leads';
+        value: number | Lead;
+      } | null)
+    | ({
+        relationTo: 'dates';
+        value: number | CalendarDate;
       } | null)
     | ({
         relationTo: 'users';
@@ -660,64 +2438,239 @@ export interface PayloadMigration {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "leads_select".
+ * via the `definition` "pages_select".
  */
-export interface LeadsSelect<T extends boolean = true> {
-  status?: T;
-  managerNote?: T;
-  name?: T;
-  contact?: T;
-  eventType?: T;
-  date?: T;
-  guests?: T;
-  message?: T;
-  page?: T;
-  utm?: T;
-  consent?: T;
-  consentText?: T;
-  consentAt?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "dates_select".
- */
-export interface DatesSelect<T extends boolean = true> {
-  date?: T;
-  status?: T;
-  note?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "services_select".
- */
-export interface ServicesSelect<T extends boolean = true> {
+export interface PagesSelect<T extends boolean = true> {
   title?: T;
   slug?: T;
-  eventType?: T;
-  excerpt?: T;
-  cover?: T;
-  order?: T;
   layout?:
     | T
     | {
+        heroVideo?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              eyebrow?: T;
+              eyebrowMobile?: T;
+              rotatingWords?:
+                | T
+                | {
+                    word?: T;
+                    id?: T;
+                  };
+              title?: T;
+              subtitle?: T;
+              primary?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              secondary?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              video?: T;
+              videoMobile?: T;
+              poster?: T;
+              showSound?: T;
+              soundOffText?: T;
+              soundOnText?: T;
+              id?: T;
+              blockName?: T;
+            };
+        formatsList?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              hint?: T;
+              source?: T;
+              services?: T;
+              more?: T;
+              moreMobile?: T;
+              id?: T;
+              blockName?: T;
+            };
+        statement?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              text?: T;
+              muted?: T;
+              id?: T;
+              blockName?: T;
+            };
+        clientsMarquee?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              source?: T;
+              clients?: T;
+              label?: T;
+              caption?: T;
+              captionMobile?: T;
+              id?: T;
+              blockName?: T;
+            };
+        showreel?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              videoSource?: T;
+              embedUrl?: T;
+              video?: T;
+              poster?: T;
+              buttonText?: T;
+              reviewMode?: T;
+              review?: T;
+              allReviews?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        process?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              steps?:
+                | T
+                | {
+                    title?: T;
+                    text?: T;
+                    textMobile?: T;
+                    id?: T;
+                  };
+              highlightLast?: T;
+              id?: T;
+              blockName?: T;
+            };
+        dateCheck?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              datesLabel?: T;
+              weekday?: T;
+              count?: T;
+              freeLabel?: T;
+              holdLabel?: T;
+              busyLabel?: T;
+              hintText?: T;
+              freeText?: T;
+              holdText?: T;
+              busyText?: T;
+              showForm?: T;
+              altLink?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        eventStrip?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              source?: T;
+              event?: T;
+              label?: T;
+              ctaText?: T;
+              id?: T;
+              blockName?: T;
+            };
+        gallery?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              layout?: T;
+              grayscale?: T;
+              images?:
+                | T
+                | {
+                    image?: T;
+                    caption?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
         hero?:
           | T
           | {
+              hidden?: T;
+              anchor?: T;
               eyebrow?: T;
               heading?: T;
               subheading?: T;
               image?: T;
-              ctaLabel?: T;
+              primary?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
               id?: T;
               blockName?: T;
             };
         pains?:
           | T
           | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
               heading?: T;
               items?:
                 | T
@@ -732,28 +2685,20 @@ export interface ServicesSelect<T extends boolean = true> {
         content?:
           | T
           | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
               heading?: T;
               body?: T;
-              id?: T;
-              blockName?: T;
-            };
-        process?:
-          | T
-          | {
-              heading?: T;
-              steps?:
-                | T
-                | {
-                    title?: T;
-                    text?: T;
-                    id?: T;
-                  };
               id?: T;
               blockName?: T;
             };
         video?:
           | T
           | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
               heading?: T;
               url?: T;
               poster?: T;
@@ -764,22 +2709,44 @@ export interface ServicesSelect<T extends boolean = true> {
         reviews?:
           | T
           | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
               heading?: T;
               reviews?: T;
+              allReviews?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
               id?: T;
               blockName?: T;
             };
         packages?:
           | T
           | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
               heading?: T;
               packages?: T;
+              note?: T;
               id?: T;
               blockName?: T;
             };
         faq?:
           | T
           | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
               heading?: T;
               items?:
                 | T
@@ -794,8 +2761,23 @@ export interface ServicesSelect<T extends boolean = true> {
         cta?:
           | T
           | {
+              hidden?: T;
+              anchor?: T;
               heading?: T;
               text?: T;
+              button?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              showForm?: T;
               id?: T;
               blockName?: T;
             };
@@ -807,6 +2789,373 @@ export interface ServicesSelect<T extends boolean = true> {
         description?: T;
         image?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "services_select".
+ */
+export interface ServicesSelect<T extends boolean = true> {
+  title?: T;
+  listName?: T;
+  eventType?: T;
+  tag?: T;
+  tagShort?: T;
+  hoverImage?: T;
+  excerpt?: T;
+  cover?: T;
+  layout?:
+    | T
+    | {
+        heroVideo?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              eyebrow?: T;
+              eyebrowMobile?: T;
+              rotatingWords?:
+                | T
+                | {
+                    word?: T;
+                    id?: T;
+                  };
+              title?: T;
+              subtitle?: T;
+              primary?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              secondary?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              video?: T;
+              videoMobile?: T;
+              poster?: T;
+              showSound?: T;
+              soundOffText?: T;
+              soundOnText?: T;
+              id?: T;
+              blockName?: T;
+            };
+        formatsList?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              hint?: T;
+              source?: T;
+              services?: T;
+              more?: T;
+              moreMobile?: T;
+              id?: T;
+              blockName?: T;
+            };
+        statement?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              text?: T;
+              muted?: T;
+              id?: T;
+              blockName?: T;
+            };
+        clientsMarquee?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              source?: T;
+              clients?: T;
+              label?: T;
+              caption?: T;
+              captionMobile?: T;
+              id?: T;
+              blockName?: T;
+            };
+        showreel?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              videoSource?: T;
+              embedUrl?: T;
+              video?: T;
+              poster?: T;
+              buttonText?: T;
+              reviewMode?: T;
+              review?: T;
+              allReviews?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        process?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              steps?:
+                | T
+                | {
+                    title?: T;
+                    text?: T;
+                    textMobile?: T;
+                    id?: T;
+                  };
+              highlightLast?: T;
+              id?: T;
+              blockName?: T;
+            };
+        dateCheck?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              datesLabel?: T;
+              weekday?: T;
+              count?: T;
+              freeLabel?: T;
+              holdLabel?: T;
+              busyLabel?: T;
+              hintText?: T;
+              freeText?: T;
+              holdText?: T;
+              busyText?: T;
+              showForm?: T;
+              altLink?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        eventStrip?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              source?: T;
+              event?: T;
+              label?: T;
+              ctaText?: T;
+              id?: T;
+              blockName?: T;
+            };
+        gallery?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              layout?: T;
+              grayscale?: T;
+              images?:
+                | T
+                | {
+                    image?: T;
+                    caption?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        hero?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              eyebrow?: T;
+              heading?: T;
+              subheading?: T;
+              image?: T;
+              primary?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        pains?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              items?:
+                | T
+                | {
+                    title?: T;
+                    answer?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        content?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              body?: T;
+              id?: T;
+              blockName?: T;
+            };
+        video?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              url?: T;
+              poster?: T;
+              caption?: T;
+              id?: T;
+              blockName?: T;
+            };
+        reviews?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              reviews?: T;
+              allReviews?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        packages?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              packages?: T;
+              note?: T;
+              id?: T;
+              blockName?: T;
+            };
+        faq?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              items?:
+                | T
+                | {
+                    question?: T;
+                    answer?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        cta?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              heading?: T;
+              text?: T;
+              button?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              showForm?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  meta?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+        image?: T;
+      };
+  slug?: T;
+  showOnHome?: T;
+  homeOrder?: T;
+  order?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -846,6 +3195,7 @@ export interface EventsSelect<T extends boolean = true> {
   excerpt?: T;
   cover?: T;
   description?: T;
+  showOnHome?: T;
   meta?:
     | T
     | {
@@ -873,6 +3223,8 @@ export interface ReviewsSelect<T extends boolean = true> {
   sourceUrl?: T;
   verified?: T;
   published?: T;
+  featured?: T;
+  quote?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -882,11 +3234,13 @@ export interface ReviewsSelect<T extends boolean = true> {
  */
 export interface ClientsSelect<T extends boolean = true> {
   name?: T;
+  shortName?: T;
   logo?: T;
   caseTitle?: T;
   caseText?: T;
   guests?: T;
   publicAllowed?: T;
+  showInMarquee?: T;
   order?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -919,6 +3273,8 @@ export interface PostsSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  poster?: T;
+  credit?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -943,7 +3299,27 @@ export interface MediaSelect<T extends boolean = true> {
               filesize?: T;
               filename?: T;
             };
+        thumbAvif?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
         card?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
+        cardAvif?:
           | T
           | {
               url?: T;
@@ -963,7 +3339,49 @@ export interface MediaSelect<T extends boolean = true> {
               filesize?: T;
               filename?: T;
             };
+        wideAvif?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "leads_select".
+ */
+export interface LeadsSelect<T extends boolean = true> {
+  status?: T;
+  managerNote?: T;
+  name?: T;
+  contact?: T;
+  eventType?: T;
+  date?: T;
+  guests?: T;
+  message?: T;
+  page?: T;
+  utm?: T;
+  consent?: T;
+  consentText?: T;
+  consentAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "dates_select".
+ */
+export interface DatesSelect<T extends boolean = true> {
+  date?: T;
+  status?: T;
+  note?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1000,6 +3418,37 @@ export interface PayloadKvSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs_select".
+ */
+export interface PayloadJobsSelect<T extends boolean = true> {
+  input?: T;
+  taskStatus?: T;
+  completedAt?: T;
+  totalTried?: T;
+  hasError?: T;
+  error?: T;
+  log?:
+    | T
+    | {
+        executedAt?: T;
+        completedAt?: T;
+        taskSlug?: T;
+        taskID?: T;
+        input?: T;
+        output?: T;
+        state?: T;
+        error?: T;
+        id?: T;
+      };
+  taskSlug?: T;
+  queue?: T;
+  waitUntil?: T;
+  processing?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-locked-documents_select".
  */
 export interface PayloadLockedDocumentsSelect<T extends boolean = true> {
@@ -1031,11 +3480,869 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
+ * Главная собирается из блоков: добавляйте, скрывайте и перетаскивайте.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "home".
  */
 export interface Home {
   id: number;
+  layout?:
+    | (
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Мелкая строка над заголовком. Если ниже заданы сменяющиеся слова, они встанут в конце этой строки. Пример: «Ведущий мероприятий в Челябинске · на». До 70 символов.
+             */
+            eyebrow?: string | null;
+            /**
+             * Пусто — как на компьютере. Пример: «Ведущий в Челябинске · с 2019». До 40 символов.
+             */
+            eyebrowMobile?: string | null;
+            /**
+             * Меняются по кругу каждые 2,4 секунды. Пример: свадьбу, корпоратив, юбилей, выпускной.
+             */
+            rotatingWords?:
+              | {
+                  /**
+                   * Пример: «свадьбу». До 16 символов.
+                   */
+                  word: string;
+                  id?: string | null;
+                }[]
+              | null;
+            /**
+             * Огромными буквами капсом. Чем короче, тем сильнее. Пример: «Чувствую зал». До 28 символов.
+             */
+            title: string;
+            /**
+             * Пример: «Свадьбы, корпоративы, юбилеи. Весело без пошлости, активно в меру.». До 120 символов.
+             */
+            subtitle?: string | null;
+            primary?: {
+              /**
+               * Текст ссылки или кнопки. Пример: «Проверить свободную дату». До 32 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            /**
+             * Пусто — ссылки не будет.
+             */
+            secondary?: {
+              /**
+               * Текст ссылки или кнопки. Пример: «или написать в Telegram». До 40 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            /**
+             * mp4 или webm, 8–12 секунд, без звука или с тихим звуком, до 8 МБ. Ч/б, светлый ключ.
+             */
+            video?: (number | null) | Media;
+            /**
+             * Пусто — на телефоне покажется то же видео.
+             */
+            videoMobile?: (number | null) | Media;
+            /**
+             * Кадр, который виден, пока видео грузится. Тоже ч/б.
+             */
+            poster?: (number | null) | Media;
+            showSound?: boolean | null;
+            /**
+             * Пример: «Без звука». До 20 символов.
+             */
+            soundOffText?: string | null;
+            /**
+             * Пример: «Звук включён». До 20 символов.
+             */
+            soundOnText?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'heroVideo';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(01) Что я веду». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Наведите — покажу». До 30 символов.
+             */
+            hint?: string | null;
+            source?: ('auto' | 'manual') | null;
+            /**
+             * Порядок здесь = порядок на сайте. Перетаскивайте, чтобы поменять.
+             */
+            services?: (number | Service)[] | null;
+            /**
+             * Пример: «А ещё: выпускные · гендер-пати · детские праздники от 8 лет · под ключ с диджеем, декором и съёмкой». До 160 символов.
+             */
+            more?: string | null;
+            /**
+             * Пусто — как на компьютере. До 90 символов.
+             */
+            moreMobile?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'formatsList';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пример: «Профессионализм — это когда гости не замечают накладок.». До 140 символов.
+             */
+            text: string;
+            /**
+             * Пример: «А вы помните, что чувствовали.». До 80 символов.
+             */
+            muted?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'statement';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            source?: ('auto' | 'manual') | null;
+            clients?: (number | Client)[] | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(02) Мне доверяли». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Только реальные цифры. Пример: «700 гостей в одном зале — бизнес-клуб «Терра»». До 60 символов.
+             */
+            caption?: string | null;
+            /**
+             * Пусто — как на компьютере. До 40 символов.
+             */
+            captionMobile?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'clientsMarquee';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Длинное видео лучше давать ссылкой: сайт останется быстрым.
+             */
+            videoSource?: ('embed' | 'upload') | null;
+            embedUrl?: string | null;
+            video?: (number | null) | Media;
+            /**
+             * Ч/б кадр 16:8. Видео загрузится только после нажатия на play.
+             */
+            poster?: (number | null) | Media;
+            /**
+             * Пример: «Смотреть, как это было». До 32 символов.
+             */
+            buttonText?: string | null;
+            reviewMode?: ('auto' | 'manual' | 'none') | null;
+            /**
+             * Видны только отзывы с отметкой «реальный». Непроверенные на сайт не попадают.
+             */
+            review?: (number | null) | Review;
+            /**
+             * Пусто — кнопки не будет.
+             */
+            allReviews?: {
+              /**
+               * Текст ссылки или кнопки. Пример: «Все отзывы на Яндекс Картах». До 32 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'showreel';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(03) Как я работаю». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Как мы работаем». До 60 символов.
+             */
+            heading?: string | null;
+            steps?:
+              | {
+                  /**
+                   * Пример: «Договор». До 16 символов.
+                   */
+                  title: string;
+                  /**
+                   * Пример: «Предоплата — дата ваша». До 40 символов.
+                   */
+                  text?: string | null;
+                  /**
+                   * Пример: «дата ваша». До 22 символов.
+                   */
+                  textMobile?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            highlightLast?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'process';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(04) Заявка». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Перенос строки (Enter) сохранится на компьютере. Пример: «Свободна ли ваша дата?». До 40 символов.
+             */
+            heading: string;
+            /**
+             * Пример: «Ближайшие субботы». До 30 символов.
+             */
+            datesLabel?: string | null;
+            weekday?: ('5' | '6' | '0') | null;
+            count?: number | null;
+            /**
+             * Пример: «свободно». До 12 символов.
+             */
+            freeLabel?: string | null;
+            /**
+             * Пример: «бронь». До 12 символов.
+             */
+            holdLabel?: string | null;
+            /**
+             * Пример: «занято». До 12 символов.
+             */
+            busyLabel?: string | null;
+            /**
+             * Пример: «Нажмите на субботу — или укажите любую дату в заявке.». До 90 символов.
+             */
+            hintText?: string | null;
+            /**
+             * {date} заменится на выбранную дату. Пример: «{date} свободно. Оставьте контакт — придержу дату за вами.». До 90 символов.
+             */
+            freeText?: string | null;
+            /**
+             * Пример: «На {date} уже есть предварительная бронь. Оставьте контакт — сообщу, если освободится.». До 90 символов.
+             */
+            holdText?: string | null;
+            /**
+             * Пример: «{date} уже занято. Посмотрите соседние даты.». До 90 символов.
+             */
+            busyText?: string | null;
+            showForm?: boolean | null;
+            /**
+             * Пусто — ссылки не будет.
+             */
+            altLink?: {
+              /**
+               * Текст ссылки или кнопки. Пример: «или Telegram». До 24 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'dateCheck';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            source?: ('auto' | 'manual') | null;
+            event?: (number | null) | Event;
+            /**
+             * Пусто — подписи не будет. Пример: «Ближайшее событие». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Записаться». До 20 символов.
+             */
+            ctaText?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'eventStrip';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(05) Как это выглядит». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Как это выглядит». До 60 символов.
+             */
+            heading?: string | null;
+            layout?: ('grid' | 'strip' | 'feature') | null;
+            /**
+             * Стиль v4: только ч/б. Цветные фото станут чёрно-белыми на сайте.
+             */
+            grayscale?: boolean | null;
+            images?:
+              | {
+                  image: number | Media;
+                  /**
+                   * Пример: «Свадьба в «Александре», декабрь 2026». До 60 символов.
+                   */
+                  caption?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'gallery';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пример: «Ведущий на свадьбу · Челябинск». До 70 символов.
+             */
+            eyebrow?: string | null;
+            /**
+             * Пример: «Свадьба без тамады из 2005-го». До 40 символов.
+             */
+            heading: string;
+            /**
+             * До 160 символов.
+             */
+            subheading?: string | null;
+            /**
+             * Ч/б, светлый ключ.
+             */
+            image?: (number | null) | Media;
+            primary?: {
+              /**
+               * Текст ссылки или кнопки. Пример: «Проверить свободную дату». До 32 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'hero';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(01) Чего вы боитесь». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Чего вы боитесь — и правильно». До 60 символов.
+             */
+            heading?: string | null;
+            items?:
+              | {
+                  /**
+                   * Пример: «Пошлые конкурсы». До 60 символов.
+                   */
+                  title: string;
+                  /**
+                   * До 200 символов.
+                   */
+                  answer?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'pains';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(02) Обо мне». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Обо мне». До 60 символов.
+             */
+            heading?: string | null;
+            body?: {
+              root: {
+                type: string;
+                children: {
+                  type: any;
+                  version: number;
+                  [k: string]: unknown;
+                }[];
+                direction: ('ltr' | 'rtl') | null;
+                format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+                indent: number;
+                version: number;
+              };
+              [k: string]: unknown;
+            } | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'content';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(03) Видео». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Как это было». До 60 символов.
+             */
+            heading?: string | null;
+            url: string;
+            poster?: (number | null) | Media;
+            /**
+             * До 80 символов.
+             */
+            caption?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'video';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(04) Отзывы». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Что говорят после праздника». До 60 символов.
+             */
+            heading?: string | null;
+            /**
+             * Пусто — свежие проверенные отзывы по типу этой услуги.
+             */
+            reviews?: (number | Review)[] | null;
+            /**
+             * Пусто — кнопки не будет.
+             */
+            allReviews?: {
+              /**
+               * Текст ссылки или кнопки. До 32 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'reviews';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(05) Пакеты». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Пакеты». До 60 символов.
+             */
+            heading?: string | null;
+            /**
+             * Пусто — пакеты, привязанные к этой услуге.
+             */
+            packages?: (number | Package)[] | null;
+            /**
+             * Пример: «Выезд по области — по договорённости.». До 160 символов.
+             */
+            note?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'packages';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пусто — подписи не будет. Пример: «(06) Вопросы». До 40 символов.
+             */
+            label?: string | null;
+            /**
+             * Пример: «Частые вопросы». До 60 символов.
+             */
+            heading?: string | null;
+            /**
+             * Попадают в разметку FAQ для Яндекса и Google.
+             */
+            items?:
+              | {
+                  /**
+                   * До 120 символов.
+                   */
+                  question: string;
+                  /**
+                   * До 600 символов.
+                   */
+                  answer: string;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'faq';
+          }
+        | {
+            /**
+             * Блок остаётся в админке, но посетители его не видят.
+             */
+            hidden?: boolean | null;
+            /**
+             * Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.
+             */
+            anchor?: string | null;
+            /**
+             * Пример: «Проверим, свободна ли ваша дата?». До 50 символов.
+             */
+            heading: string;
+            /**
+             * До 200 символов.
+             */
+            text?: string | null;
+            button?: {
+              /**
+               * Текст ссылки или кнопки. Пример: «Написать в Telegram». До 32 символов.
+               */
+              label?: string | null;
+              type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+              /**
+               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               */
+              anchor?: string | null;
+              doc?:
+                | ({
+                    relationTo: 'pages';
+                    value: number | Page;
+                  } | null)
+                | ({
+                    relationTo: 'services';
+                    value: number | Service;
+                  } | null)
+                | ({
+                    relationTo: 'events';
+                    value: number | Event;
+                  } | null)
+                | ({
+                    relationTo: 'posts';
+                    value: number | Post;
+                  } | null);
+              route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+              /**
+               * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+               */
+              contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+              url?: string | null;
+              newTab?: boolean | null;
+            };
+            showForm?: boolean | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'cta';
+          }
+      )[]
+    | null;
+  codeWords?:
+    | {
+        /**
+         * Пример: «НАДО». До 16 символов.
+         */
+        word: string;
+        /**
+         * До 200 символов.
+         */
+        message: string;
+        /**
+         * До 32 символов.
+         */
+        linkLabel?: string | null;
+        linkUrl?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  meta?: {
+    title?: string | null;
+    description?: string | null;
+    /**
+     * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
+     */
+    image?: (number | null) | Media;
+  };
   heroEyebrow?: string | null;
   heroTitle?: string | null;
   heroSubtitle?: string | null;
@@ -1057,22 +4364,202 @@ export interface Home {
         id?: string | null;
       }[]
     | null;
-  codeWords?:
+  _status?: ('draft' | 'published') | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * Верх каждой страницы: логотип, меню и кнопка.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "header".
+ */
+export interface Header {
+  id: number;
+  /**
+   * Пример: «Антон Лешко». До 24 символов.
+   */
+  logoText: string;
+  /**
+   * Только на компьютере. Пример: «Ведущий · Челябинск · с 2019». До 40 символов.
+   */
+  tagline?: string | null;
+  /**
+   * Порядок здесь = порядок в меню. Больше 4–5 пунктов на компьютере не помещается красиво.
+   */
+  nav?:
     | {
-        word: string;
-        message: string;
-        linkLabel?: string | null;
-        linkUrl?: string | null;
+        link?: {
+          /**
+           * Текст ссылки или кнопки. Пример: «Форматы». До 20 символов.
+           */
+          label?: string | null;
+          type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+          /**
+           * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+           */
+          anchor?: string | null;
+          doc?:
+            | ({
+                relationTo: 'pages';
+                value: number | Page;
+              } | null)
+            | ({
+                relationTo: 'services';
+                value: number | Service;
+              } | null)
+            | ({
+                relationTo: 'events';
+                value: number | Event;
+              } | null)
+            | ({
+                relationTo: 'posts';
+                value: number | Post;
+              } | null);
+          route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+          /**
+           * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+           */
+          contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+          url?: string | null;
+          newTab?: boolean | null;
+        };
         id?: string | null;
       }[]
     | null;
-  meta?: {
-    title?: string | null;
-    description?: string | null;
+  cta?: {
     /**
-     * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
+     * Текст ссылки или кнопки. Пример: «Свободна ли дата?». До 24 символов.
      */
-    image?: (number | null) | Media;
+    label?: string | null;
+    type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+    /**
+     * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+     */
+    anchor?: string | null;
+    doc?:
+      | ({
+          relationTo: 'pages';
+          value: number | Page;
+        } | null)
+      | ({
+          relationTo: 'services';
+          value: number | Service;
+        } | null)
+      | ({
+          relationTo: 'events';
+          value: number | Event;
+        } | null)
+      | ({
+          relationTo: 'posts';
+          value: number | Post;
+        } | null);
+    route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+    /**
+     * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+     */
+    contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+    url?: string | null;
+    newTab?: boolean | null;
+  };
+  ctaPulse?: boolean | null;
+  /**
+   * Пример: «Меню». До 12 символов.
+   */
+  menuText?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * Низ каждой страницы.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "footer".
+ */
+export interface Footer {
+  id: number;
+  /**
+   * Год подставлять не нужно. Пример: «© Антон Лешко · Челябинск и область». До 60 символов.
+   */
+  copyright?: string | null;
+  /**
+   * Для «Связь (из настроек)» без подписи покажется сам контакт, например номер телефона.
+   */
+  links?:
+    | {
+        link?: {
+          /**
+           * Текст ссылки или кнопки. Пример: «Канал @leshkoA». До 24 символов.
+           */
+          label?: string | null;
+          type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+          /**
+           * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+           */
+          anchor?: string | null;
+          doc?:
+            | ({
+                relationTo: 'pages';
+                value: number | Page;
+              } | null)
+            | ({
+                relationTo: 'services';
+                value: number | Service;
+              } | null)
+            | ({
+                relationTo: 'events';
+                value: number | Event;
+              } | null)
+            | ({
+                relationTo: 'posts';
+                value: number | Post;
+              } | null);
+          route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+          /**
+           * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+           */
+          contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+          url?: string | null;
+          newTab?: boolean | null;
+        };
+        id?: string | null;
+      }[]
+    | null;
+  showLegal?: boolean | null;
+  policy?: {
+    /**
+     * Текст ссылки или кнопки. Пример: «Политика». До 24 символов.
+     */
+    label?: string | null;
+    type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+    /**
+     * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+     */
+    anchor?: string | null;
+    doc?:
+      | ({
+          relationTo: 'pages';
+          value: number | Page;
+        } | null)
+      | ({
+          relationTo: 'services';
+          value: number | Service;
+        } | null)
+      | ({
+          relationTo: 'events';
+          value: number | Event;
+        } | null)
+      | ({
+          relationTo: 'posts';
+          value: number | Post;
+        } | null);
+    route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+    /**
+     * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+     */
+    contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+    url?: string | null;
+    newTab?: boolean | null;
   };
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -1083,9 +4570,6 @@ export interface Home {
  */
 export interface Setting {
   id: number;
-  /**
-   * Формат: +7 900 000-00-00
-   */
   phone?: string | null;
   telegram?: string | null;
   telegramChannel?: string | null;
@@ -1093,15 +4577,193 @@ export interface Setting {
   max?: string | null;
   email?: string | null;
   workArea?: string | null;
+  /**
+   * Только для действий: «свободно», play, выбранная дата и кнопка заявки. Остальное — чёрное на белом.
+   */
+  accent?: ('#2F3CFF' | '#E8411C' | '#0A0A0A') | null;
+  form?: {
+    /**
+     * Пример: «Имя». До 28 символов.
+     */
+    nameLabel?: string | null;
+    /**
+     * Пример: «Телефон или Telegram». До 28 символов.
+     */
+    contactLabel?: string | null;
+    /**
+     * Пример: «Что празднуем». До 28 символов.
+     */
+    eventTypeLabel?: string | null;
+    eventTypeShow?: boolean | null;
+    /**
+     * Пример: «Дата». До 28 символов.
+     */
+    dateLabel?: string | null;
+    dateShow?: boolean | null;
+    /**
+     * Пример: «Сколько гостей». До 28 символов.
+     */
+    guestsLabel?: string | null;
+    guestsShow?: boolean | null;
+    /**
+     * Пример: «Комментарий». До 28 символов.
+     */
+    messageLabel?: string | null;
+    messageShow?: boolean | null;
+    /**
+     * Порядок и подписи в списке. Пусто — стандартный список.
+     */
+    eventTypes?:
+      | {
+          /**
+           * До 32 символов.
+           */
+          label: string;
+          value: 'wedding' | 'corporate' | 'birthday' | 'graduation' | 'gender' | 'kids' | 'games' | 'other';
+          id?: string | null;
+        }[]
+      | null;
+    /**
+     * Сохраняется в каждой заявке вместе со временем (152-ФЗ). Менять только вместе с политикой. До 400 символов.
+     */
+    consentText?: string | null;
+    /**
+     * Пример: «политике конфиденциальности». До 40 символов.
+     */
+    consentLinkText?: string | null;
+    /**
+     * Пример: «Отправить заявку». До 24 символов.
+     */
+    submitText?: string | null;
+    /**
+     * Пример: «Отправляю…». До 24 символов.
+     */
+    sendingText?: string | null;
+    /**
+     * Пример: «Заявка у меня». До 40 символов.
+     */
+    successTitle?: string | null;
+    /**
+     * Пример: «Отвечу в течение дня. Если срочно — напишите в Telegram.». До 200 символов.
+     */
+    successText?: string | null;
+    /**
+     * Пример: «Не получилось отправить. Напишите мне в Telegram — так даже быстрее.». До 200 символов.
+     */
+    errorText?: string | null;
+    /**
+     * Пусто — сообщение покажется прямо на месте формы.
+     */
+    thankYouPage?: (number | null) | Page;
+  };
+  contactBar?: {
+    show?: boolean | null;
+    /**
+     * Не больше трёх. Кнопка без заполненного контакта скрывается сама.
+     */
+    icons?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email')[] | null;
+    main?: {
+      /**
+       * Текст ссылки или кнопки. Пример: «Свободна ли дата?». До 22 символов.
+       */
+      label?: string | null;
+      type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+      /**
+       * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+       */
+      anchor?: string | null;
+      doc?:
+        | ({
+            relationTo: 'pages';
+            value: number | Page;
+          } | null)
+        | ({
+            relationTo: 'services';
+            value: number | Service;
+          } | null)
+        | ({
+            relationTo: 'events';
+            value: number | Event;
+          } | null)
+        | ({
+            relationTo: 'posts';
+            value: number | Post;
+          } | null);
+      route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+      /**
+       * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+       */
+      contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+      url?: string | null;
+      newTab?: boolean | null;
+    };
+  };
   legalName?: string | null;
   inn?: string | null;
   ogrnip?: string | null;
   payments?: string | null;
   urgencyEnabled?: boolean | null;
   /**
-   * Только честно. Например: «На декабрь осталось 3 свободные пятницы»
+   * Только честно. Пример: «На декабрь осталось 3 свободные пятницы». До 80 символов.
    */
   urgencyText?: string | null;
+  notFound?: {
+    /**
+     * Пример: «Такой страницы нет». До 30 символов.
+     */
+    title?: string | null;
+    /**
+     * Пример: «Зато есть свободные субботы.». До 160 символов.
+     */
+    text?: string | null;
+    button?: {
+      /**
+       * Текст ссылки или кнопки. Пример: «На главную». До 24 символов.
+       */
+      label?: string | null;
+      type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
+      /**
+       * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+       */
+      anchor?: string | null;
+      doc?:
+        | ({
+            relationTo: 'pages';
+            value: number | Page;
+          } | null)
+        | ({
+            relationTo: 'services';
+            value: number | Service;
+          } | null)
+        | ({
+            relationTo: 'events';
+            value: number | Event;
+          } | null)
+        | ({
+            relationTo: 'posts';
+            value: number | Post;
+          } | null);
+      route?: ('/' | '/afisha' | '/blog' | '/privacy') | null;
+      /**
+       * Адрес берётся из «Настройки сайта → Контакты»: поменяли там — поменялось везде.
+       */
+      contact?: ('telegram' | 'channel' | 'phone' | 'vk' | 'max' | 'email') | null;
+      url?: string | null;
+      newTab?: boolean | null;
+    };
+  };
+  /**
+   * Пример: «Антон Лешко». До 40 символов.
+   */
+  siteName?: string | null;
+  /**
+   * Добавляется после названия страницы через «|». Пример: «Антон Лешко, ведущий в Челябинске». До 50 символов.
+   */
+  titleSuffix?: string | null;
+  /**
+   * 1200×630, когда у страницы нет своей.
+   */
+  ogImage?: (number | null) | Media;
   metrikaId?: string | null;
   yandexVerification?: string | null;
   privacyPolicy?: {
@@ -1127,6 +4789,361 @@ export interface Setting {
  * via the `definition` "home_select".
  */
 export interface HomeSelect<T extends boolean = true> {
+  layout?:
+    | T
+    | {
+        heroVideo?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              eyebrow?: T;
+              eyebrowMobile?: T;
+              rotatingWords?:
+                | T
+                | {
+                    word?: T;
+                    id?: T;
+                  };
+              title?: T;
+              subtitle?: T;
+              primary?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              secondary?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              video?: T;
+              videoMobile?: T;
+              poster?: T;
+              showSound?: T;
+              soundOffText?: T;
+              soundOnText?: T;
+              id?: T;
+              blockName?: T;
+            };
+        formatsList?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              hint?: T;
+              source?: T;
+              services?: T;
+              more?: T;
+              moreMobile?: T;
+              id?: T;
+              blockName?: T;
+            };
+        statement?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              text?: T;
+              muted?: T;
+              id?: T;
+              blockName?: T;
+            };
+        clientsMarquee?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              source?: T;
+              clients?: T;
+              label?: T;
+              caption?: T;
+              captionMobile?: T;
+              id?: T;
+              blockName?: T;
+            };
+        showreel?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              videoSource?: T;
+              embedUrl?: T;
+              video?: T;
+              poster?: T;
+              buttonText?: T;
+              reviewMode?: T;
+              review?: T;
+              allReviews?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        process?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              steps?:
+                | T
+                | {
+                    title?: T;
+                    text?: T;
+                    textMobile?: T;
+                    id?: T;
+                  };
+              highlightLast?: T;
+              id?: T;
+              blockName?: T;
+            };
+        dateCheck?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              datesLabel?: T;
+              weekday?: T;
+              count?: T;
+              freeLabel?: T;
+              holdLabel?: T;
+              busyLabel?: T;
+              hintText?: T;
+              freeText?: T;
+              holdText?: T;
+              busyText?: T;
+              showForm?: T;
+              altLink?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        eventStrip?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              source?: T;
+              event?: T;
+              label?: T;
+              ctaText?: T;
+              id?: T;
+              blockName?: T;
+            };
+        gallery?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              layout?: T;
+              grayscale?: T;
+              images?:
+                | T
+                | {
+                    image?: T;
+                    caption?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        hero?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              eyebrow?: T;
+              heading?: T;
+              subheading?: T;
+              image?: T;
+              primary?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        pains?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              items?:
+                | T
+                | {
+                    title?: T;
+                    answer?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        content?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              body?: T;
+              id?: T;
+              blockName?: T;
+            };
+        video?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              url?: T;
+              poster?: T;
+              caption?: T;
+              id?: T;
+              blockName?: T;
+            };
+        reviews?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              reviews?: T;
+              allReviews?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        packages?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              packages?: T;
+              note?: T;
+              id?: T;
+              blockName?: T;
+            };
+        faq?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              label?: T;
+              heading?: T;
+              items?:
+                | T
+                | {
+                    question?: T;
+                    answer?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        cta?:
+          | T
+          | {
+              hidden?: T;
+              anchor?: T;
+              heading?: T;
+              text?: T;
+              button?:
+                | T
+                | {
+                    label?: T;
+                    type?: T;
+                    anchor?: T;
+                    doc?: T;
+                    route?: T;
+                    contact?: T;
+                    url?: T;
+                    newTab?: T;
+                  };
+              showForm?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  codeWords?:
+    | T
+    | {
+        word?: T;
+        message?: T;
+        linkLabel?: T;
+        linkUrl?: T;
+        id?: T;
+      };
+  meta?:
+    | T
+    | {
+        title?: T;
+        description?: T;
+        image?: T;
+      };
   heroEyebrow?: T;
   heroTitle?: T;
   heroSubtitle?: T;
@@ -1148,21 +5165,88 @@ export interface HomeSelect<T extends boolean = true> {
         text?: T;
         id?: T;
       };
-  codeWords?:
+  _status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "header_select".
+ */
+export interface HeaderSelect<T extends boolean = true> {
+  logoText?: T;
+  tagline?: T;
+  nav?:
     | T
     | {
-        word?: T;
-        message?: T;
-        linkLabel?: T;
-        linkUrl?: T;
+        link?:
+          | T
+          | {
+              label?: T;
+              type?: T;
+              anchor?: T;
+              doc?: T;
+              route?: T;
+              contact?: T;
+              url?: T;
+              newTab?: T;
+            };
         id?: T;
       };
-  meta?:
+  cta?:
     | T
     | {
-        title?: T;
-        description?: T;
-        image?: T;
+        label?: T;
+        type?: T;
+        anchor?: T;
+        doc?: T;
+        route?: T;
+        contact?: T;
+        url?: T;
+        newTab?: T;
+      };
+  ctaPulse?: T;
+  menuText?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "footer_select".
+ */
+export interface FooterSelect<T extends boolean = true> {
+  copyright?: T;
+  links?:
+    | T
+    | {
+        link?:
+          | T
+          | {
+              label?: T;
+              type?: T;
+              anchor?: T;
+              doc?: T;
+              route?: T;
+              contact?: T;
+              url?: T;
+              newTab?: T;
+            };
+        id?: T;
+      };
+  showLegal?: T;
+  policy?:
+    | T
+    | {
+        label?: T;
+        type?: T;
+        anchor?: T;
+        doc?: T;
+        route?: T;
+        contact?: T;
+        url?: T;
+        newTab?: T;
       };
   updatedAt?: T;
   createdAt?: T;
@@ -1180,12 +5264,81 @@ export interface SettingsSelect<T extends boolean = true> {
   max?: T;
   email?: T;
   workArea?: T;
+  accent?: T;
+  form?:
+    | T
+    | {
+        nameLabel?: T;
+        contactLabel?: T;
+        eventTypeLabel?: T;
+        eventTypeShow?: T;
+        dateLabel?: T;
+        dateShow?: T;
+        guestsLabel?: T;
+        guestsShow?: T;
+        messageLabel?: T;
+        messageShow?: T;
+        eventTypes?:
+          | T
+          | {
+              label?: T;
+              value?: T;
+              id?: T;
+            };
+        consentText?: T;
+        consentLinkText?: T;
+        submitText?: T;
+        sendingText?: T;
+        successTitle?: T;
+        successText?: T;
+        errorText?: T;
+        thankYouPage?: T;
+      };
+  contactBar?:
+    | T
+    | {
+        show?: T;
+        icons?: T;
+        main?:
+          | T
+          | {
+              label?: T;
+              type?: T;
+              anchor?: T;
+              doc?: T;
+              route?: T;
+              contact?: T;
+              url?: T;
+              newTab?: T;
+            };
+      };
   legalName?: T;
   inn?: T;
   ogrnip?: T;
   payments?: T;
   urgencyEnabled?: T;
   urgencyText?: T;
+  notFound?:
+    | T
+    | {
+        title?: T;
+        text?: T;
+        button?:
+          | T
+          | {
+              label?: T;
+              type?: T;
+              anchor?: T;
+              doc?: T;
+              route?: T;
+              contact?: T;
+              url?: T;
+              newTab?: T;
+            };
+      };
+  siteName?: T;
+  titleSuffix?: T;
+  ogImage?: T;
   metrikaId?: T;
   yandexVerification?: T;
   privacyPolicy?: T;
@@ -1202,6 +5355,35 @@ export interface CollectionsWidget {
     [k: string]: unknown;
   };
   width: 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskSchedulePublish".
+ */
+export interface TaskSchedulePublish {
+  input: {
+    type?: ('publish' | 'unpublish') | null;
+    locale?: string | null;
+    doc?:
+      | ({
+          relationTo: 'pages';
+          value: number | Page;
+        } | null)
+      | ({
+          relationTo: 'services';
+          value: number | Service;
+        } | null)
+      | ({
+          relationTo: 'events';
+          value: number | Event;
+        } | null);
+    global?: 'home' | null;
+    user?: {
+      relationTo: 'users';
+      value: number | User;
+    } | null;
+  };
+  output?: unknown;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

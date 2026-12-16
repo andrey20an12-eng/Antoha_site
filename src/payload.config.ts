@@ -15,12 +15,14 @@ import {
   Events,
   Leads,
   Packages,
+  Pages,
   Posts,
   Reviews,
   Services,
 } from './collections/content'
 import { Media, Users } from './collections/system'
-import { Home, Settings } from './globals'
+import { Footer, Header, Home, Settings } from './globals'
+import { previewPath } from './lib/preview'
 import { migrations } from './migrations'
 
 const filename = fileURLToPath(import.meta.url)
@@ -33,15 +35,14 @@ const isBuild = env.NEXT_PHASE === 'phase-production-build'
 
 const plugins: Plugin[] = [
   seoPlugin({
-    collections: ['services', 'events', 'posts'],
+    collections: ['pages', 'services', 'events', 'posts'],
     globals: ['home'],
     uploadsCollection: 'media',
     tabbedUI: true,
     generateTitle: ({ doc }) => `${(doc as { title?: string })?.title ?? 'Антон Лешко'} — ведущий в Челябинске`,
     generateURL: ({ doc, collectionSlug }) => {
       const slug = (doc as { slug?: string })?.slug ?? ''
-      const prefix = collectionSlug === 'events' ? '/afisha/' : collectionSlug === 'posts' ? '/blog/' : '/'
-      return `${siteUrl}${prefix}${slug}`
+      return `${siteUrl}${previewPath(collectionSlug, slug)}`
     },
   }),
 ]
@@ -77,12 +78,27 @@ export default buildConfig({
         Logo: '@/components/admin/Brand#AdminLogo',
         Icon: '@/components/admin/Brand#AdminIcon',
       },
+      beforeDashboard: ['@/components/admin/Dashboard#Dashboard'],
+      afterNavLinks: ['@/components/admin/Dashboard#OpenSiteLink'],
+    },
+    // Живой предпросмотр: сайт во фрейме рядом с формой, обновляется после автосохранения
+    livePreview: {
+      url: ({ data, collectionConfig, globalConfig }) =>
+        `${siteUrl}/next/preview?path=${encodeURIComponent(
+          globalConfig ? '/' : previewPath(collectionConfig?.slug, data?.slug as string | undefined),
+        )}`,
+      collections: ['pages', 'services', 'events'],
+      globals: ['home'],
+      breakpoints: [
+        { label: 'Телефон', name: 'mobile', width: 390, height: 844 },
+        { label: 'Ноутбук', name: 'laptop', width: 1440, height: 900 },
+      ],
     },
   },
   i18n: { supportedLanguages: { ru }, fallbackLanguage: 'ru' },
+  // Порядок = порядок в меню админки внутри групп «Контент», «Заявки и даты», «Настройки»
   collections: [
-    Leads,
-    CalendarDates,
+    Pages,
     Services,
     Packages,
     Events,
@@ -90,9 +106,18 @@ export default buildConfig({
     Clients,
     Posts,
     Media,
+    Leads,
+    CalendarDates,
     Users,
   ],
-  globals: [Home, Settings],
+  globals: [Home, Header, Footer, Settings],
+  // Видео первого экрана и шоурил: до 100 МБ на файл (длинные ролики лучше ссылкой на VK Видео / Rutube)
+  upload: { limits: { fileSize: 100 * 1024 * 1024 } },
+  // Отложенная публикация (кнопка «Запланировать» у черновика) — задачи выполняет сам сервер раз в минуту
+  jobs: {
+    autoRun: [{ cron: '* * * * *', queue: 'default', limit: 20 }],
+    shouldAutoRun: () => !isBuild,
+  },
   editor: lexicalEditor(),
   secret: env.PAYLOAD_SECRET || '',
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },

@@ -1,13 +1,138 @@
-import type { GlobalConfig } from 'payload'
+import type { Field, GlobalConfig } from 'payload'
 
-import { anyone, loggedIn } from '../access'
+import { anyone, isAdminField, loggedIn } from '../access'
+import { allBlocks } from '../blocks'
+import { contactKinds, imageField, link, ROW_LABEL, text, textarea } from '../fields/common'
+import { eventTypeOptions } from '../fields/options'
+import { GROUP_CONTENT, GROUP_SETTINGS } from '../groups'
 import { revalidateGlobal } from '../hooks/revalidate'
+import { CONSENT_TEXT } from '../lib/consent'
+
+
+/** Технические поля видит каждый, а меняет только администратор */
+const adminOnly = (f: Field): Field => ({ ...f, access: { update: isAdminField } }) as Field
+
+export const accentOptions = [
+  { label: 'Ультрамарин #2F3CFF (основной)', value: '#2F3CFF' },
+  { label: 'Красно-оранжевый #E8411C', value: '#E8411C' },
+  { label: 'Чёрный #0A0A0A (без цвета)', value: '#0A0A0A' },
+]
+
+export const Header: GlobalConfig = {
+  slug: 'header',
+  label: 'Шапка',
+  admin: { group: GROUP_SETTINGS, description: 'Верх каждой страницы: логотип, меню и кнопка.' },
+  access: { read: anyone, update: loggedIn },
+  versions: { max: 20 },
+  hooks: { afterChange: [revalidateGlobal] },
+  fields: [
+    {
+      type: 'row',
+      fields: [
+        text('logoText', { label: 'Логотип (текстом)', max: 24, required: true, example: 'Антон Лешко', width: '50%' }),
+        text('tagline', {
+          label: 'Строка рядом с логотипом',
+          max: 40,
+          example: 'Ведущий · Челябинск · с 2019',
+          hint: 'Только на компьютере.',
+          width: '50%',
+        }),
+      ],
+    },
+    {
+      name: 'nav',
+      label: 'Пункты меню',
+      type: 'array',
+      maxRows: 6,
+      admin: {
+        components: { RowLabel: ROW_LABEL },
+        initCollapsed: true,
+        description: 'Порядок здесь = порядок в меню. Больше 4–5 пунктов на компьютере не помещается красиво.',
+      },
+      fields: [link({ labelMax: 20, labelExample: 'Форматы' })],
+    },
+    link({
+      name: 'cta',
+      label: 'Кнопка в шапке',
+      labelMax: 24,
+      labelExample: 'Свободна ли дата?',
+    }),
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'ctaPulse',
+          label: 'Пульсирующая точка на кнопке',
+          type: 'checkbox',
+          defaultValue: true,
+          admin: { width: '50%' },
+        },
+        text('menuText', { label: 'Кнопка меню на телефоне', max: 12, example: 'Меню', width: '50%' }),
+      ],
+    },
+  ],
+}
+
+export const Footer: GlobalConfig = {
+  slug: 'footer',
+  label: 'Подвал',
+  admin: { group: GROUP_SETTINGS, description: 'Низ каждой страницы.' },
+  access: { read: anyone, update: loggedIn },
+  versions: { max: 20 },
+  hooks: { afterChange: [revalidateGlobal] },
+  fields: [
+    text('copyright', {
+      label: 'Подпись слева',
+      max: 60,
+      example: '© Антон Лешко · Челябинск и область',
+      hint: 'Год подставлять не нужно.',
+    }),
+    {
+      name: 'links',
+      label: 'Ссылки связи',
+      type: 'array',
+      maxRows: 8,
+      admin: {
+        components: { RowLabel: ROW_LABEL },
+        initCollapsed: true,
+        description: 'Для «Связь (из настроек)» без подписи покажется сам контакт, например номер телефона.',
+      },
+      fields: [link({ labelMax: 24, labelExample: 'Канал @leshkoA' })],
+    },
+    {
+      name: 'showLegal',
+      label: 'Показывать реквизиты (из «Настройки сайта → Реквизиты»)',
+      type: 'checkbox',
+      defaultValue: true,
+    },
+    link({ name: 'policy', label: 'Ссылка на политику', labelMax: 24, labelExample: 'Политика' }),
+  ],
+}
+
+const formField = (name: string, label: string, example: string, canHide = true): Field => ({
+  type: 'row',
+  fields: [
+    text(`${name}Label`, { label, max: 28, example, width: canHide ? '70%' : '100%' }),
+    ...(canHide
+      ? [
+          {
+            name: `${name}Show`,
+            label: 'Показывать',
+            type: 'checkbox',
+            defaultValue: true,
+            admin: { width: '30%' },
+          } as Field,
+        ]
+      : []),
+  ],
+})
 
 export const Settings: GlobalConfig = {
   slug: 'settings',
-  label: 'Контакты и реквизиты',
-  admin: { group: 'Настройки' },
+  label: 'Настройки сайта',
+  admin: { group: GROUP_SETTINGS },
   access: { read: anyone, update: loggedIn },
+  versions: { max: 20 },
   hooks: { afterChange: [revalidateGlobal] },
   fields: [
     {
@@ -15,11 +140,12 @@ export const Settings: GlobalConfig = {
       tabs: [
         {
           label: 'Контакты',
+          description: 'Используются везде: в шапке, подвале, кнопках и панели связи на телефоне.',
           fields: [
-            { name: 'phone', label: 'Телефон', type: 'text', admin: { description: 'Формат: +7 900 000-00-00' } },
+            { name: 'phone', label: 'Телефон', type: 'text', admin: { placeholder: '+7 900 000-00-00' } },
             { name: 'telegram', label: 'Telegram для связи (без @)', type: 'text', defaultValue: 'antoniosvoboda' },
             { name: 'telegramChannel', label: 'Telegram-канал (без @)', type: 'text', defaultValue: 'leshkoA' },
-            { name: 'vk', label: 'Ссылка на VK', type: 'text' },
+            { name: 'vk', label: 'Ссылка на VK', type: 'text', admin: { placeholder: 'https://vk.com/…' } },
             { name: 'max', label: 'Ссылка на MAX или WhatsApp', type: 'text' },
             { name: 'email', label: 'E-mail', type: 'email' },
             {
@@ -31,103 +157,224 @@ export const Settings: GlobalConfig = {
           ],
         },
         {
+          label: 'Оформление',
+          fields: [
+            {
+              name: 'accent',
+              label: 'Цвет акцента',
+              type: 'radio',
+              defaultValue: '#2F3CFF',
+              options: accentOptions,
+              admin: {
+                description:
+                  'Только для действий: «свободно», play, выбранная дата и кнопка заявки. Остальное — чёрное на белом.',
+              },
+            },
+          ],
+        },
+        {
+          label: 'Форма заявки',
+          description: 'Одинаковая во всех блоках с формой.',
+          fields: [
+            {
+              name: 'form',
+              type: 'group',
+              label: false,
+              fields: [
+                formField('name', 'Поле «Имя»', 'Имя', false),
+                formField('contact', 'Поле «Контакт»', 'Телефон или Telegram', false),
+                formField('eventType', 'Поле «Тип события»', 'Что празднуем'),
+                formField('date', 'Поле «Дата»', 'Дата'),
+                formField('guests', 'Поле «Гостей»', 'Сколько гостей'),
+                formField('message', 'Поле «Комментарий»', 'Комментарий'),
+                {
+                  name: 'eventTypes',
+                  label: 'Варианты «Что празднуем»',
+                  type: 'array',
+                  admin: {
+                    components: { RowLabel: ROW_LABEL },
+                    initCollapsed: true,
+                    description: 'Порядок и подписи в списке. Пусто — стандартный список.',
+                  },
+                  fields: [
+                    {
+                      type: 'row',
+                      fields: [
+                        text('label', { label: 'Подпись', max: 32, required: true, width: '60%' }),
+                        {
+                          name: 'value',
+                          label: 'Тип в заявках',
+                          type: 'select',
+                          options: eventTypeOptions,
+                          required: true,
+                          admin: { width: '40%' },
+                        },
+                      ],
+                    },
+                  ],
+                },
+                {
+                  ...textarea('consentText', {
+                    label: 'Текст согласия на обработку ПДн',
+                    max: 400,
+                    rows: 3,
+                    hint: 'Сохраняется в каждой заявке вместе со временем (152-ФЗ). Менять только вместе с политикой.',
+                  }),
+                  defaultValue: CONSENT_TEXT,
+                },
+                text('consentLinkText', { label: 'Ссылка на политику в согласии', max: 40, example: 'политике конфиденциальности' }),
+                {
+                  type: 'row',
+                  fields: [
+                    text('submitText', { label: 'Кнопка', max: 24, example: 'Отправить заявку', width: '50%' }),
+                    text('sendingText', { label: 'Кнопка во время отправки', max: 24, example: 'Отправляю…', width: '50%' }),
+                  ],
+                },
+                text('successTitle', { label: 'Заголовок после отправки', max: 40, example: 'Заявка у меня' }),
+                textarea('successText', {
+                  label: 'Текст после отправки',
+                  max: 200,
+                  example: 'Отвечу в течение дня. Если срочно — напишите в Telegram.',
+                }),
+                textarea('errorText', {
+                  label: 'Текст при ошибке',
+                  max: 200,
+                  example: 'Не получилось отправить. Напишите мне в Telegram — так даже быстрее.',
+                }),
+                {
+                  name: 'thankYouPage',
+                  label: 'Страница «Спасибо» после отправки',
+                  type: 'relationship',
+                  relationTo: 'pages',
+                  admin: { description: 'Пусто — сообщение покажется прямо на месте формы.' },
+                },
+              ],
+            },
+          ],
+        },
+        {
+          label: 'Панель связи (телефон)',
+          description: 'Закреплена внизу экрана на телефоне.',
+          fields: [
+            {
+              name: 'contactBar',
+              type: 'group',
+              label: false,
+              fields: [
+                {
+                  name: 'show',
+                  label: 'Показывать панель',
+                  type: 'checkbox',
+                  defaultValue: true,
+                },
+                {
+                  name: 'icons',
+                  label: 'Круглые кнопки слева',
+                  type: 'select',
+                  hasMany: true,
+                  options: contactKinds,
+                  defaultValue: ['telegram', 'phone'],
+                  admin: { description: 'Не больше трёх. Кнопка без заполненного контакта скрывается сама.' },
+                  validate: (v: unknown) => !Array.isArray(v) || v.length <= 3 || 'Не больше трёх кнопок',
+                },
+                link({ name: 'main', label: 'Большая кнопка', labelMax: 22, labelExample: 'Свободна ли дата?' }),
+              ],
+            },
+          ],
+        },
+        {
           label: 'Реквизиты',
-          description: 'Для доверия Яндекса и HR-отделов. Без реквизитов блок не показывается.',
+          description: 'Для доверия Яндекса и HR-отделов. Без реквизитов строка в подвале не показывается.',
           fields: [
             { name: 'legalName', label: 'ИП / самозанятый (как в документах)', type: 'text' },
             { name: 'inn', label: 'ИНН', type: 'text' },
             { name: 'ogrnip', label: 'ОГРНИП', type: 'text' },
-            { name: 'payments', label: 'Способы оплаты', type: 'text' },
+            { name: 'payments', label: 'Способы оплаты', type: 'text', admin: { placeholder: 'Безналичный расчёт, карта, СБП' } },
           ],
         },
         {
           label: 'Срочность',
           fields: [
             { name: 'urgencyEnabled', label: 'Показывать плашку', type: 'checkbox' },
-            {
-              name: 'urgencyText',
+            text('urgencyText', {
               label: 'Текст плашки',
-              type: 'text',
-              admin: { description: 'Только честно. Например: «На декабрь осталось 3 свободные пятницы»' },
+              max: 80,
+              hint: 'Только честно.',
+              example: 'На декабрь осталось 3 свободные пятницы',
+            }),
+          ],
+        },
+        {
+          label: 'Страница 404',
+          fields: [
+            {
+              name: 'notFound',
+              type: 'group',
+              label: false,
+              fields: [
+                text('title', { label: 'Заголовок', max: 30, example: 'Такой страницы нет' }),
+                textarea('text', { label: 'Текст', max: 160, example: 'Зато есть свободные субботы.' }),
+                link({ name: 'button', label: 'Кнопка', labelMax: 24, labelExample: 'На главную' }),
+              ],
             },
+          ],
+        },
+        {
+          label: 'Сайт и SEO',
+          fields: [
+            text('siteName', { label: 'Название сайта', max: 40, example: 'Антон Лешко' }),
+            text('titleSuffix', {
+              label: 'Хвост заголовка вкладки',
+              max: 50,
+              example: 'Антон Лешко, ведущий в Челябинске',
+              hint: 'Добавляется после названия страницы через «|».',
+            }),
+            imageField('ogImage', 'Картинка для соцсетей по умолчанию', '1200×630, когда у страницы нет своей.'),
           ],
         },
         {
           label: 'Аналитика',
+          description: 'Меняет только администратор.',
           fields: [
-            { name: 'metrikaId', label: 'Номер счётчика Яндекс Метрики', type: 'text' },
-            { name: 'yandexVerification', label: 'Код подтверждения Яндекс Вебмастера', type: 'text' },
+            adminOnly({ name: 'metrikaId', label: 'Номер счётчика Яндекс Метрики', type: 'text' }),
+            adminOnly({ name: 'yandexVerification', label: 'Код подтверждения Яндекс Вебмастера', type: 'text' }),
           ],
         },
         {
           label: 'Политика ПДн',
-          fields: [
-            {
-              name: 'privacyPolicy',
-              label: 'Политика обработки персональных данных',
-              type: 'richText',
-            },
-          ],
+          fields: [{ name: 'privacyPolicy', label: 'Политика обработки персональных данных', type: 'richText' }],
         },
       ],
     },
   ],
 }
 
+const legacy = (f: Field): Field => ({ ...f, admin: { ...(f.admin ?? {}), hidden: true } }) as Field
+
 export const Home: GlobalConfig = {
   slug: 'home',
   label: 'Главная страница',
-  admin: { group: 'Сайт' },
+  admin: {
+    group: GROUP_CONTENT,
+    description: 'Главная собирается из блоков: добавляйте, скрывайте и перетаскивайте.',
+  },
   access: { read: anyone, update: loggedIn },
-  versions: { drafts: false, max: 30 },
+  versions: { drafts: { autosave: { interval: 1500 }, schedulePublish: true }, max: 30 },
   hooks: { afterChange: [revalidateGlobal] },
   fields: [
     {
       type: 'tabs',
       tabs: [
         {
-          label: 'Первый экран',
-          fields: [
-            { name: 'heroEyebrow', label: 'Надзаголовок', type: 'text' },
-            { name: 'heroTitle', label: 'Заголовок (H1)', type: 'text' },
-            { name: 'heroSubtitle', label: 'Подзаголовок', type: 'textarea' },
-            {
-              name: 'heroVideo',
-              label: 'Фоновое видео (mp4/webm до 3 МБ, 6–12 секунд без звука)',
-              type: 'upload',
-              relationTo: 'media',
-            },
-            { name: 'heroPoster', label: 'Картинка, пока видео грузится', type: 'upload', relationTo: 'media' },
-          ],
-        },
-        {
-          label: 'Таймлайн вечера',
-          description: 'Главная сцена: вечер по часам. Что видят гости — и что в это время делает ведущий.',
+          label: 'Блоки',
           fields: [
             {
-              name: 'timeline',
-              label: 'Моменты вечера',
-              type: 'array',
-              fields: [
-                { name: 'time', label: 'Время', type: 'text', required: true },
-                { name: 'title', label: 'Момент', type: 'text', required: true },
-                { name: 'guests', label: 'Что видят гости', type: 'textarea' },
-                { name: 'host', label: 'Что делаю я', type: 'textarea' },
-              ],
-            },
-          ],
-        },
-        {
-          label: 'Как работаем',
-          fields: [
-            {
-              name: 'process',
-              label: 'Шаги',
-              type: 'array',
-              fields: [
-                { name: 'title', label: 'Шаг', type: 'text', required: true },
-                { name: 'text', label: 'Описание', type: 'textarea' },
-              ],
+              name: 'layout',
+              label: 'Блоки главной',
+              type: 'blocks',
+              labels: { singular: 'блок', plural: 'блоки' },
+              blocks: allBlocks,
+              admin: { initCollapsed: true },
             },
           ],
         },
@@ -139,10 +386,11 @@ export const Home: GlobalConfig = {
               name: 'codeWords',
               label: 'Слова',
               type: 'array',
+              admin: { components: { RowLabel: ROW_LABEL }, initCollapsed: true },
               fields: [
-                { name: 'word', label: 'Слово (заглавными)', type: 'text', required: true },
-                { name: 'message', label: 'Что ответит сайт', type: 'textarea', required: true },
-                { name: 'linkLabel', label: 'Текст кнопки бонуса', type: 'text' },
+                text('word', { label: 'Слово (заглавными)', max: 16, required: true, example: 'НАДО' }),
+                textarea('message', { label: 'Что ответит сайт', max: 200, required: true }),
+                text('linkLabel', { label: 'Текст кнопки бонуса', max: 32 }),
                 { name: 'linkUrl', label: 'Ссылка бонуса (например, чек-лист)', type: 'text' },
               ],
             },
@@ -150,5 +398,29 @@ export const Home: GlobalConfig = {
         },
       ],
     },
+    // Поля v1: скрыты, остаются в базе до переноса вёрстки (этап 3), затем удаляются миграцией
+    legacy({ name: 'heroEyebrow', type: 'text' }),
+    legacy({ name: 'heroTitle', type: 'text' }),
+    legacy({ name: 'heroSubtitle', type: 'textarea' }),
+    legacy({ name: 'heroVideo', type: 'upload', relationTo: 'media' }),
+    legacy({ name: 'heroPoster', type: 'upload', relationTo: 'media' }),
+    legacy({
+      name: 'timeline',
+      type: 'array',
+      fields: [
+        { name: 'time', type: 'text', required: true },
+        { name: 'title', type: 'text', required: true },
+        { name: 'guests', type: 'textarea' },
+        { name: 'host', type: 'textarea' },
+      ],
+    }),
+    legacy({
+      name: 'process',
+      type: 'array',
+      fields: [
+        { name: 'title', type: 'text', required: true },
+        { name: 'text', type: 'textarea' },
+      ],
+    }),
   ],
 }
