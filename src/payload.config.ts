@@ -22,6 +22,7 @@ import {
 } from './collections/content'
 import { Media, Users } from './collections/system'
 import { Footer, Header, Home, Settings } from './globals'
+import { Integrations } from './globals/integrations'
 import { previewPath } from './lib/preview'
 import { migrations } from './migrations'
 
@@ -110,7 +111,7 @@ export default buildConfig({
     CalendarDates,
     Users,
   ],
-  globals: [Home, Header, Footer, Settings],
+  globals: [Home, Header, Footer, Settings, Integrations],
   // Видео первого экрана и шоурил: до 100 МБ на файл (длинные ролики лучше ссылкой на VK Видео / Rutube)
   upload: { limits: { fileSize: 100 * 1024 * 1024 } },
   // Отложенная публикация (кнопка «Запланировать» у черновика) — задачи выполняет сам сервер раз в минуту

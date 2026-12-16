@@ -435,8 +435,8 @@ export const Leads: CollectionConfig = {
   defaultSort: '-createdAt',
   hooks: {
     afterChange: [
-      async ({ doc, operation, req }) => {
-        if (operation !== 'create') return doc
+      async ({ doc, operation, req, context }) => {
+        if (operation !== 'create' || context?.skipNotify) return doc
         const { notifyNewLead } = await import('../lib/notify')
         // не блокируем ответ посетителю
         void notifyNewLead(doc, req.payload).catch((e) => req.payload.logger.error(e))
@@ -459,6 +459,16 @@ export const Leads: CollectionConfig = {
       admin: { position: 'sidebar' },
     },
     { name: 'managerNote', label: 'Заметка', type: 'textarea', admin: { position: 'sidebar' } },
+    {
+      name: 'delivery',
+      label: 'Уведомление',
+      type: 'text',
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        description: 'Дошла ли заявка в Telegram и на почту. Настройка: «Настройки → Подключения».',
+      },
+    },
     { name: 'name', label: 'Имя', type: 'text', required: true },
     { name: 'contact', label: 'Телефон или Telegram', type: 'text', required: true },
     { name: 'eventType', label: 'Тип события', type: 'select', options: eventTypeOptions },

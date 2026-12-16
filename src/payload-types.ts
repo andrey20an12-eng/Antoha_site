@@ -112,12 +112,14 @@ export interface Config {
     header: Header;
     footer: Footer;
     settings: Setting;
+    integrations: Integration;
   };
   globalsSelect: {
     home: HomeSelect<false> | HomeSelect<true>;
     header: HeaderSelect<false> | HeaderSelect<true>;
     footer: FooterSelect<false> | FooterSelect<true>;
     settings: SettingsSelect<false> | SettingsSelect<true>;
+    integrations: IntegrationsSelect<false> | IntegrationsSelect<true>;
   };
   locale: null;
   widgets: {
@@ -2175,6 +2177,10 @@ export interface Lead {
   id: number;
   status?: ('new' | 'in_progress' | 'contract' | 'rejected') | null;
   managerNote?: string | null;
+  /**
+   * Дошла ли заявка в Telegram и на почту. Настройка: «Настройки → Подключения».
+   */
+  delivery?: string | null;
   name: string;
   contact: string;
   eventType?: ('wedding' | 'corporate' | 'birthday' | 'graduation' | 'gender' | 'kids' | 'games' | 'other') | null;
@@ -3358,6 +3364,7 @@ export interface MediaSelect<T extends boolean = true> {
 export interface LeadsSelect<T extends boolean = true> {
   status?: T;
   managerNote?: T;
+  delivery?: T;
   name?: T;
   contact?: T;
   eventType?: T;
@@ -4843,6 +4850,65 @@ export interface Setting {
   createdAt?: string | null;
 }
 /**
+ * Куда приходят заявки и защита формы от спама. Ключи хранятся зашифрованными.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "integrations".
+ */
+export interface Integration {
+  id: number;
+  telegramEnabled?: boolean | null;
+  /**
+   * Вида 1234567890:AAE… — выдаёт @BotFather. После сохранения виден только конец.
+   */
+  telegramToken?: string | null;
+  /**
+   * ID чата: личный (число) или группы (начинается с -100). Можно несколько.
+   */
+  telegramChats?:
+    | {
+        chatId: string;
+        /**
+         * Пример: «Антон». До 40 символов.
+         */
+        name?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Менять, только если с сервера не открывается api.telegram.org: адрес своего прокси для Bot API.
+   */
+  telegramApiBase?: string | null;
+  emailEnabled?: boolean | null;
+  leadEmailTo?: string | null;
+  smtpHost?: string | null;
+  /**
+   * 465 — SSL, 587 — STARTTLS
+   */
+  smtpPort?: number | null;
+  smtpUser?: string | null;
+  /**
+   * Пусто — как логин.
+   */
+  smtpFrom?: string | null;
+  /**
+   * Не основной пароль от почты, а «пароль приложения» из настроек безопасности ящика.
+   */
+  smtpPass?: string | null;
+  rateLimit?: number | null;
+  captchaEnabled?: boolean | null;
+  /**
+   * Yandex Cloud → SmartCaptcha → капча → «Ключ клиента» (ysc1_…).
+   */
+  captchaClientKey?: string | null;
+  /**
+   * Там же, «Ключ сервера» (ysc2_…). Хранится зашифрованным.
+   */
+  captchaServerKey?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "home_select".
  */
@@ -5425,6 +5491,36 @@ export interface SettingsSelect<T extends boolean = true> {
   metrikaId?: T;
   yandexVerification?: T;
   privacyPolicy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "integrations_select".
+ */
+export interface IntegrationsSelect<T extends boolean = true> {
+  telegramEnabled?: T;
+  telegramToken?: T;
+  telegramChats?:
+    | T
+    | {
+        chatId?: T;
+        name?: T;
+        id?: T;
+      };
+  telegramApiBase?: T;
+  emailEnabled?: T;
+  leadEmailTo?: T;
+  smtpHost?: T;
+  smtpPort?: T;
+  smtpUser?: T;
+  smtpFrom?: T;
+  smtpPass?: T;
+  rateLimit?: T;
+  captchaEnabled?: T;
+  captchaClientKey?: T;
+  captchaServerKey?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
