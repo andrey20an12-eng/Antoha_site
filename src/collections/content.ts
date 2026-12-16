@@ -481,7 +481,7 @@ export const Leads: CollectionConfig = {
       admin: { initCollapsed: true },
       fields: [
         { name: 'page', label: 'Страница', type: 'text' },
-        { name: 'utm', label: 'UTM-метки', type: 'text' },
+        { name: 'utm', label: 'Источник (UTM, yclid, сайт)', type: 'text' },
         { name: 'consent', label: 'Согласие на обработку ПДн', type: 'checkbox', required: true },
         { name: 'consentText', label: 'Текст согласия', type: 'textarea' },
         { name: 'consentAt', label: 'Время согласия', type: 'date' },

@@ -380,6 +380,25 @@ export const Settings: GlobalConfig = {
           fields: [
             adminOnly({ name: 'metrikaId', label: 'Номер счётчика Яндекс Метрики', type: 'text' }),
             adminOnly({ name: 'yandexVerification', label: 'Код подтверждения Яндекс Вебмастера', type: 'text' }),
+            {
+              type: 'ui',
+              name: 'metrikaGoals',
+              admin: {
+                components: { Field: '@/components/admin/Note#Note' },
+                custom: {
+                  text:
+                    'Цели, которые сайт отправляет в Метрику. В Метрике: Настройки → Цели → «JavaScript-событие», идентификатор — как в списке:\n' +
+                    'lead — заявка отправлена (главная цель)\n' +
+                    'form_start — начали заполнять форму\n' +
+                    'lead_error — заявка не ушла (ошибка в полях или сбой)\n' +
+                    'date_pick — выбрали дату в чипах\n' +
+                    'telegram_click, phone_click, vk_click, max_click, email_click — клики по контактам\n' +
+                    'video_play — запустили шоурил\n' +
+                    'codeword — сработало кодовое слово\n' +
+                    'Вебвизор не записывает то, что вводят в форму.',
+                },
+              },
+            },
           ],
         },
         {

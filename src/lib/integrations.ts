@@ -129,6 +129,32 @@ export async function sendMail(cfg: IntegrationConfig['email'], subject: string,
   await t.sendMail({ from: cfg.from || cfg.user, to: cfg.to, subject, html })
 }
 
+/* ───────── Яндекс SmartCaptcha ───────── */
+
+/** Капча включена, только если отмечено «Включить» и заданы оба ключа */
+export const captchaOn = (c: IntegrationConfig['antispam']['captcha']) => c.enabled && Boolean(c.clientKey && c.serverKey)
+
+/**
+ * Проверка токена капчи на сервере. Если сервис капчи недоступен, заявку пропускаем:
+ * так советует Яндекс — потерять живую заявку хуже, чем пропустить одного бота.
+ */
+export async function verifyCaptcha(serverKey: string, token: string, ip: string): Promise<boolean> {
+  if (!token) return false
+  try {
+    const r = await fetch('https://smartcaptcha.yandexcloud.net/validate', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ secret: serverKey, token, ip }),
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!r.ok) return true
+    const j = (await r.json()) as { status?: string }
+    return j.status === 'ok'
+  } catch {
+    return true
+  }
+}
+
 /* ───────── Кнопки проверки в админке ───────── */
 
 const isAdminReq = (req: PayloadRequest) => (req.user as { role?: string } | null)?.role === 'admin'

@@ -11,6 +11,7 @@ import { Mono, SectionHead } from '@/components/ui/Mono'
 import { RowLink } from '@/components/ui/RowLink'
 import { eventTypeLabel } from '@/fields/options'
 import {
+  getCaptchaKey,
   getDateStatuses,
   getFeaturedReview,
   getHomeServices,
@@ -256,7 +257,10 @@ export async function DateCheck({ b, ctx }: { b: BlockOf<'dateCheck'>; ctx: Bloc
   const keys = nextWeekdays(Number(b.weekday ?? 6), b.count ?? 6)
   const from = new Date(`${keys[0]}T00:00:00Z`).getTime() - 864e5
   const to = new Date(`${keys[keys.length - 1]}T00:00:00Z`).getTime() + 2 * 864e5
-  const statuses = await getDateStatuses(new Date(from).toISOString(), new Date(to).toISOString())
+  const [statuses, captchaKey] = await Promise.all([
+    getDateStatuses(new Date(from).toISOString(), new Date(to).toISOString()),
+    getCaptchaKey(),
+  ])
   const byDay = new Map(statuses.map((d) => [dayKey(d.date), d.status]))
   const dates: DateItem[] = keys.map((k) => ({
     key: k,
@@ -296,6 +300,7 @@ export async function DateCheck({ b, ctx }: { b: BlockOf<'dateCheck'>; ctx: Bloc
           defaultType={ctx.service?.eventType}
           thankYouHref={thankYou ? `/${thankYou}` : null}
           aside={alt ? <CmsLink link={alt} className="link-line link-line--ink" /> : null}
+          captchaKey={captchaKey}
         />
       </div>
     </section>

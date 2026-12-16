@@ -316,3 +316,16 @@ export const getPackagesFor = cache((serviceId: number) =>
 )
 
 export const siteUrl = (process.env.SITE_URL || 'http://localhost:3000').replace(/\/$/, '')
+
+/** Публичная часть подключений: только ключ клиента капчи (секреты на сайт не попадают) */
+export const getCaptchaKey = cache(() =>
+  safe<string | null>(
+    'captcha',
+    async (p) => {
+      const { captchaOn, getIntegrations } = await import('./integrations')
+      const c = (await getIntegrations(p)).antispam.captcha
+      return captchaOn(c) ? c.clientKey : null
+    },
+    null,
+  ),
+)

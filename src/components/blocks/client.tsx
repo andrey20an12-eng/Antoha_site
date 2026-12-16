@@ -194,6 +194,7 @@ export function DateCheckClient({
   defaultType,
   thankYouHref,
   aside,
+  captchaKey,
 }: {
   dates: DateItem[]
   texts: Texts
@@ -203,6 +204,7 @@ export function DateCheckClient({
   defaultType?: string | null
   thankYouHref?: string | null
   aside?: ReactNode
+  captchaKey?: string | null
 }) {
   const [sel, setSel] = useState(-1)
   const [, start] = useTransition()
@@ -243,6 +245,7 @@ export function DateCheckClient({
             defaultType={defaultType}
             thankYouHref={thankYouHref}
             aside={aside}
+            captchaKey={captchaKey}
           />
         </div>
       )}

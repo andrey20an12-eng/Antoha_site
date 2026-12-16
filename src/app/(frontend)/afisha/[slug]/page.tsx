@@ -7,7 +7,7 @@ import { LeadForm } from '@/components/LeadForm'
 import { MediaImg, mediaUrl } from '@/components/MediaImg'
 import { Button } from '@/components/ui/Button'
 import { Mono } from '@/components/ui/Mono'
-import { getEvent, getSettings, getUpcomingEvents, siteUrl } from '@/lib/cms'
+import { getCaptchaKey, getEvent, getSettings, getUpcomingEvents, siteUrl } from '@/lib/cms'
 import { dateTime } from '@/lib/dates'
 
 export const revalidate = 3600
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function EventPage({ params }: Props) {
-  const [e, s] = await Promise.all([getEvent((await params).slug), getSettings()])
+  const [e, s, captchaKey] = await Promise.all([getEvent((await params).slug), getSettings(), getCaptchaKey()])
   if (!e) notFound()
   const a = s.afisha ?? {}
   const isPast = new Date(e.startsAt) < new Date()
@@ -89,7 +89,11 @@ export default async function EventPage({ params }: Props) {
           <div className="haze">
             {a.formTitle && <h2 className="t-display" style={{ marginBottom: 40 }}>{a.formTitle}</h2>}
             <div style={{ maxWidth: 720 }}>
-              <LeadForm config={{ ...s.form, eventTypeShow: false, messageShow: true }} defaultType="other" />
+              <LeadForm
+                config={{ ...s.form, eventTypeShow: false, messageShow: true }}
+                defaultType="other"
+                captchaKey={captchaKey}
+              />
             </div>
           </div>
         </section>

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { Mono, SectionHead } from '@/components/ui/Mono'
 import { VideoEmbed } from '@/components/VideoEmbed'
 import { eventTypeLabel } from '@/fields/options'
-import { getPackagesFor, getReviews } from '@/lib/cms'
+import { getCaptchaKey, getPackagesFor, getReviews } from '@/lib/cms'
 import { monthYear } from '@/lib/dates'
 import { resolveLink } from '@/lib/links'
 import type { Package, Review } from '@/payload-types'
@@ -206,8 +206,9 @@ export function Faq({ b, ctx }: { b: BlockOf<'faq'>; ctx: BlockCtx }) {
 }
 
 /* ───────── Призыв к действию ───────── */
-export function Cta({ b, ctx }: { b: BlockOf<'cta'>; ctx: BlockCtx }) {
+export async function Cta({ b, ctx }: { b: BlockOf<'cta'>; ctx: BlockCtx }) {
   const s = ctx.settings
+  const captchaKey = b.showForm ? await getCaptchaKey() : null
   const thankYou = obj<{ slug?: string }>(s.form?.thankYouPage)?.slug
   return (
     <section id={b.anchor || undefined} className="pad section">
@@ -224,7 +225,12 @@ export function Cta({ b, ctx }: { b: BlockOf<'cta'>; ctx: BlockCtx }) {
           </div>
         </div>
         {b.showForm && (
-          <LeadForm config={s.form} defaultType={ctx.service?.eventType} thankYouHref={thankYou ? `/${thankYou}` : null} />
+          <LeadForm
+            config={s.form}
+            defaultType={ctx.service?.eventType}
+            thankYouHref={thankYou ? `/${thankYou}` : null}
+            captchaKey={captchaKey}
+          />
         )}
       </div>
     </section>
