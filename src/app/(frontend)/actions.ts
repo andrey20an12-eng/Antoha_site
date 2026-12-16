@@ -33,9 +33,9 @@ export async function submitLead(_prev: LeadState, form: FormData): Promise<Lead
 
   const h = await headers()
   const ip = (h.get('x-forwarded-for') || h.get('x-real-ip') || 'local').split(',')[0].trim()
-  const { getIntegrations } = await import('@/lib/integrations')
-  const limit = (await getIntegrations(await getClient())).antispam.rateLimit
-  if (rateLimited(ip, limit)) {
+  const { captchaOn, getIntegrations, verifyCaptcha } = await import('@/lib/integrations')
+  const antispam = (await getIntegrations(await getClient())).antispam
+  if (rateLimited(ip, antispam.rateLimit)) {
     return {
       ok: false,
       code: 'error',
@@ -58,6 +58,10 @@ export async function submitLead(_prev: LeadState, form: FormData): Promise<Lead
     errors.contact = 'Телефон из 10–11 цифр или ник в Telegram'
   }
   if (!consent) errors.consent = 'Без согласия я не смогу обработать заявку'
+  // Яндекс SmartCaptcha — только если включена в «Подключениях»
+  if (captchaOn(antispam.captcha) && !(await verifyCaptcha(antispam.captcha.serverKey, str(form.get('smart-token'), 4000), ip))) {
+    errors.captcha = 'Подтвердите, что вы не робот'
+  }
   if (Object.keys(errors).length) return { ok: false, code: 'invalid', errors, values }
 
   try {

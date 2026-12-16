@@ -928,6 +928,9 @@ textarea.field__input {
   flex-wrap: wrap;
   margin-top: 8px;
 }
+.captcha {
+  margin-top: 6px;
+}
 .honeypot {
   position: absolute;
   left: -10000px;

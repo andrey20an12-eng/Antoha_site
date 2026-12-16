@@ -1,7 +1,7 @@
 import './globals.css'
 
 import type { Metadata, Viewport } from 'next'
-import { ViewTransition, type ReactNode } from 'react'
+import { Suspense, ViewTransition, type ReactNode } from 'react'
 
 import { ContactBar, SiteFooter, SiteHeader, UrgencyBar } from '@/components/Chrome'
 import { CodeWords } from '@/components/CodeWords'
@@ -59,7 +59,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <SiteFooter footer={footer} settings={settings} />
         <ContactBar settings={settings} />
         <CodeWords words={words} />
-        {draft ? <LivePreview serverURL={siteUrl} /> : <Metrika id={settings.metrikaId} />}
+        {draft ? (
+          <LivePreview serverURL={siteUrl} />
+        ) : (
+          // useSearchParams в счётчике не должен делать страницы динамическими
+          <Suspense fallback={null}>
+            <Metrika id={settings.metrikaId} />
+          </Suspense>
+        )}
       </body>
     </html>
   )

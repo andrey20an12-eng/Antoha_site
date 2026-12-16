@@ -32,7 +32,7 @@ const lines = (lead: LeadDoc) => [
   ['Гостей', lead.guests ?? '—'],
   ['Комментарий', lead.message || '—'],
   ['Страница', lead.page || '—'],
-  ['UTM', lead.utm || '—'],
+  ['Источник', lead.utm || '—'],
 ]
 
 const telegramText = (lead: LeadDoc) => {

@@ -9,6 +9,7 @@ import { CONSENT_TEXT } from '@/lib/consent'
 import type { Setting } from '@/payload-types'
 
 import { goal } from './Metrika'
+import { SmartCaptcha } from './SmartCaptcha'
 import { ConsentCheck, SelectField, TextArea, TextField } from './ui/Field'
 import { ArrowRight } from './ui/Icons'
 
@@ -23,21 +24,37 @@ type Props = {
   aside?: ReactNode
   thankYouHref?: string | null
   privacyHref?: string
+  /** ключ клиента Яндекс SmartCaptcha; пусто — капчи нет */
+  captchaKey?: string | null
 }
 
-// Страница и UTM-метки читаются из адреса в браузере без эффектов и лишних перерисовок
+// Страница и источник визита читаются в браузере без эффектов и лишних перерисовок
 const subscribe = () => () => {}
-const readMeta = () => {
-  const p = new URLSearchParams(location.search)
-  const utm = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']
-    .filter((k) => p.get(k))
-    .map((k) => `${k}=${p.get(k)}`)
-    .join('&')
-  return `${location.pathname}|${utm}`
+const SOURCE_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'yclid']
+
+/**
+ * Источник — по первому заходу: метки из адреса (UTM и yclid Яндекс Директа) и сайт, откуда пришли.
+ * Запоминаем на время визита, чтобы метки не терялись, если человек сначала походил по страницам.
+ */
+const readSource = () => {
+  try {
+    const saved = sessionStorage.getItem('lead-source')
+    if (saved !== null) return saved
+    const p = new URLSearchParams(location.search)
+    const parts = SOURCE_KEYS.filter((k) => p.get(k)).map((k) => `${k}=${p.get(k)}`)
+    const ref = document.referrer ? new URL(document.referrer).hostname : ''
+    if (ref && ref !== location.hostname) parts.push(`ref=${ref}`)
+    const value = parts.join('&')
+    sessionStorage.setItem('lead-source', value)
+    return value
+  } catch {
+    return ''
+  }
 }
+const readMeta = () => `${location.pathname}|${readSource()}`
 
 /** Форма заявки v4. Подписи, согласие и сообщения — из «Настройки сайта → Форма заявки». */
-export function LeadForm({ config, day, defaultType, aside, thankYouHref, privacyHref = '/privacy' }: Props) {
+export function LeadForm({ config, day, defaultType, aside, thankYouHref, privacyHref = '/privacy', captchaKey }: Props) {
   const c = config ?? ({} as FormConfig)
   const [state, action, pending] = useActionState<LeadState, FormData>(submitLead, null)
   const router = useRouter()
@@ -46,10 +63,14 @@ export function LeadForm({ config, day, defaultType, aside, thankYouHref, privac
   const [page, utm] = meta.split('|')
 
   useEffect(() => {
-    if (!state?.ok) return
-    goal('lead')
+    if (!state) return
+    if (!state.ok) {
+      goal('lead_error', { code: state.code })
+      return
+    }
+    goal('lead', { page })
     if (thankYouHref) router.push(thankYouHref)
-  }, [state, thankYouHref, router])
+  }, [state, thankYouHref, router, page])
 
   if (state?.ok && !thankYouHref) {
     return (
@@ -67,7 +88,19 @@ export function LeadForm({ config, day, defaultType, aside, thankYouHref, privac
   const showType = c.eventTypeShow !== false
 
   return (
-    <form className="form" action={action} noValidate key={JSON.stringify(v)}>
+    <form
+      className="form ym-disable-keys"
+      action={action}
+      noValidate
+      key={JSON.stringify(v)}
+      // Цель «начали заполнять» — один раз на форму; ym-disable-keys: Вебвизор не записывает ввод (152-ФЗ)
+      onFocusCapture={(e) => {
+        const f = e.currentTarget
+        if (f.dataset.started) return
+        f.dataset.started = '1'
+        goal('form_start', { page })
+      }}
+    >
       <div className="form__row">
         <TextField
           id={`${id}-name`}
@@ -131,6 +164,8 @@ export function LeadForm({ config, day, defaultType, aside, thankYouHref, privac
         Компания
         <input name="company" tabIndex={-1} autoComplete="off" />
       </label>
+
+      {captchaKey && <SmartCaptcha sitekey={captchaKey} error={err.captcha} />}
 
       <ConsentCheck
         text={c.consentText || CONSENT_TEXT}
