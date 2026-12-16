@@ -5,7 +5,10 @@ import { notFound } from 'next/navigation'
 import { JsonLd } from '@/components/JsonLd'
 import { LeadForm } from '@/components/LeadForm'
 import { MediaImg, mediaUrl } from '@/components/MediaImg'
-import { getEvent, getUpcomingEvents, siteUrl } from '@/lib/cms'
+import { Button } from '@/components/ui/Button'
+import { Mono } from '@/components/ui/Mono'
+import { getEvent, getSettings, getUpcomingEvents, siteUrl } from '@/lib/cms'
+import { dateTime } from '@/lib/dates'
 
 export const revalidate = 3600
 export const dynamicParams = true
@@ -19,26 +22,23 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const e = await getEvent((await params).slug)
   if (!e) return {}
+  const img = mediaUrl(e.meta?.image) || mediaUrl(e.cover)
   return {
     title: e.meta?.title || e.title,
     description: e.meta?.description || e.excerpt || undefined,
     alternates: { canonical: `/afisha/${e.slug}` },
+    openGraph: img ? { images: [img] } : undefined,
   }
 }
 
 export default async function EventPage({ params }: Props) {
-  const e = await getEvent((await params).slug)
+  const [e, s] = await Promise.all([getEvent((await params).slug), getSettings()])
   if (!e) notFound()
-  const when = new Date(e.startsAt).toLocaleString('ru-RU', {
-    day: 'numeric',
-    month: 'long',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Yekaterinburg',
-  })
+  const a = s.afisha ?? {}
   const isPast = new Date(e.startsAt) < new Date()
+  const name = s.siteName || 'Антон Лешко'
   return (
-    <>
+    <article>
       <JsonLd
         data={{
           '@context': 'https://schema.org',
@@ -50,44 +50,50 @@ export default async function EventPage({ params }: Props) {
           location: { '@type': 'Place', name: e.venue || 'Челябинск', address: e.address || 'Челябинск' },
           image: mediaUrl(e.cover) ? [`${siteUrl}${mediaUrl(e.cover)}`] : undefined,
           description: e.excerpt || undefined,
-          organizer: { '@type': 'Person', name: 'Антон Лешко', url: siteUrl },
+          organizer: { '@type': 'Person', name, url: siteUrl },
           url: `${siteUrl}/afisha/${e.slug}`,
         }}
       />
-      <section className="wrap page-hero">
-        <p className="muted">
-          {when}
-          {e.venue && <>, {e.venue}</>}
-        </p>
-        <h1>{e.title}</h1>
-        {e.excerpt && <p className="lead-text">{e.excerpt}</p>}
-        {e.price && <p style={{ marginTop: '1rem' }}>Участие: {e.price}</p>}
+      <header className="page-head pad">
+        <Mono tone={isPast ? 'muted' : 'accent'} dot={isPast ? undefined : 'live'}>
+          {[dateTime(e.startsAt), e.venue, e.price].filter(Boolean).join(' · ')}
+        </Mono>
+        <h1 className="t-display rise">{e.title}</h1>
+        {e.excerpt && <p className="t-lead rise rise--2">{e.excerpt}</p>}
         {!isPast && e.registrationUrl && (
-          <div className="hero-actions">
-            <a className="btn btn-primary" href={e.registrationUrl}>
-              Зарегистрироваться
-            </a>
+          <div>
+            <Button
+              link={{ href: e.registrationUrl, label: a.registerText || '', external: true }}
+              variant="accent"
+              size="lg"
+              icon="diag"
+            />
           </div>
         )}
-      </section>
-      {e.cover && (
-        <div className="wrap">
-          <MediaImg media={e.cover} sizes="(max-width: 1240px) 100vw, 1240px" />
+        {e.address && <Mono>{e.address}</Mono>}
+      </header>
+      {mediaUrl(e.cover) && (
+        <div className="pad section">
+          <div className="frame frame--16x9">
+            <MediaImg media={e.cover} fill priority sizes="100vw" />
+          </div>
         </div>
       )}
       {e.description && (
-        <section className="wrap section">
+        <section className="pad section">
           <RichText className="prose" data={e.description} />
         </section>
       )}
       {!isPast && !e.registrationUrl && (
-        <section id="contact" className="section">
-          <div className="wrap contact">
-            <h2 className="section-title">Хочу участвовать</h2>
-            <LeadForm defaultType="other" compact />
+        <section id="date" className="pad section">
+          <div className="haze">
+            {a.formTitle && <h2 className="t-display" style={{ marginBottom: 40 }}>{a.formTitle}</h2>}
+            <div style={{ maxWidth: 720 }}>
+              <LeadForm config={{ ...s.form, eventTypeShow: false, messageShow: true }} defaultType="other" />
+            </div>
           </div>
         </section>
       )}
-    </>
+    </article>
   )
 }

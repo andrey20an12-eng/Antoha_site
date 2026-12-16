@@ -1,153 +1,156 @@
 'use client'
 
-import Link from 'next/link'
-import { useActionState, useEffect, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
+import { useActionState, useEffect, useId, useSyncExternalStore, type ReactNode } from 'react'
 
-import { checkDate, submitLead, type DateStatus, type LeadState } from '@/app/(frontend)/actions'
+import { submitLead, type LeadState } from '@/app/(frontend)/actions'
 import { eventTypeOptions } from '@/fields/options'
 import { CONSENT_TEXT } from '@/lib/consent'
+import type { Setting } from '@/payload-types'
 
 import { goal } from './Metrika'
+import { ConsentCheck, SelectField, TextArea, TextField } from './ui/Field'
+import { ArrowRight } from './ui/Icons'
 
-const dateText: Record<DateStatus, string> = {
-  free: 'Дата свободна. Оставьте заявку — придержу её за вами.',
-  hold: 'На эту дату есть предварительная бронь. Напишите — вдруг она освободится.',
-  busy: 'Эта дата уже занята. Давайте подберём соседнюю или подскажу коллегу.',
-  past: 'Эта дата уже прошла.',
-  invalid: '',
-  unknown: 'Не удалось проверить дату — уточню лично.',
+export type FormConfig = NonNullable<Setting['form']>
+
+type Props = {
+  config: FormConfig | null | undefined
+  /** выбранная дата из чипов: «ГГГГ-ММ-ДД» */
+  day?: string
+  defaultType?: string | null
+  /** «или Telegram» рядом с кнопкой */
+  aside?: ReactNode
+  thankYouHref?: string | null
+  privacyHref?: string
 }
 
-export function LeadForm({ defaultType, compact = false }: { defaultType?: string; compact?: boolean }) {
+// Страница и UTM-метки читаются из адреса в браузере без эффектов и лишних перерисовок
+const subscribe = () => () => {}
+const readMeta = () => {
+  const p = new URLSearchParams(location.search)
+  const utm = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']
+    .filter((k) => p.get(k))
+    .map((k) => `${k}=${p.get(k)}`)
+    .join('&')
+  return `${location.pathname}|${utm}`
+}
+
+/** Форма заявки v4. Подписи, согласие и сообщения — из «Настройки сайта → Форма заявки». */
+export function LeadForm({ config, day, defaultType, aside, thankYouHref, privacyHref = '/privacy' }: Props) {
+  const c = config ?? ({} as FormConfig)
   const [state, action, pending] = useActionState<LeadState, FormData>(submitLead, null)
-  const [status, setStatus] = useState<DateStatus | null>(null)
-  const [checking, startCheck] = useTransition()
-  const [meta, setMeta] = useState({ page: '', utm: '' })
+  const router = useRouter()
+  const id = useId()
+  const meta = useSyncExternalStore(subscribe, readMeta, () => '|')
+  const [page, utm] = meta.split('|')
 
   useEffect(() => {
-    const params = new URLSearchParams(location.search)
-    const utm = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']
-      .filter((k) => params.get(k))
-      .map((k) => `${k}=${params.get(k)}`)
-      .join('&')
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- форма переписывается на этапе 4
-    setMeta({ page: location.pathname, utm })
-  }, [])
+    if (!state?.ok) return
+    goal('lead')
+    if (thankYouHref) router.push(thankYouHref)
+  }, [state, thankYouHref, router])
 
-  useEffect(() => {
-    if (state?.ok) goal('lead')
-  }, [state])
-
-  if (state?.ok) {
+  if (state?.ok && !thankYouHref) {
     return (
       <div className="form" role="status">
-        <p className="form-success">{state.message}</p>
+        {c.successTitle && <p className="t-step">{c.successTitle}</p>}
+        {c.successText && <p className="t-lead">{c.successText}</p>}
       </div>
     )
   }
 
   const err = state?.errors ?? {}
   const v = state?.values ?? {}
-  const today = new Date().toISOString().slice(0, 10)
+  const types = c.eventTypes?.length ? c.eventTypes : eventTypeOptions.filter((o) => o.value !== 'other')
+  const show = (k: 'eventType' | 'date' | 'guests' | 'message') => c[`${k}Show`] !== false && c[`${k}Show`] != null
+  const showType = c.eventTypeShow !== false
 
   return (
     <form className="form" action={action} noValidate key={JSON.stringify(v)}>
-      <div className="field">
-        <label htmlFor="lf-name">Имя</label>
-        <input id="lf-name" name="name" autoComplete="given-name" required aria-invalid={!!err.name} defaultValue={v.name} />
-        {err.name && <span className="field-error">{err.name}</span>}
-      </div>
-      <div className="field">
-        <label htmlFor="lf-contact">Телефон или Telegram</label>
-        <input
-          id="lf-contact"
-          name="contact"
-          autoComplete="tel"
-          inputMode="text"
+      <div className="form__row">
+        <TextField
+          id={`${id}-name`}
+          name="name"
+          label={c.nameLabel || 'Имя'}
+          autoComplete="name"
           required
-          placeholder="+7… или @ник"
-          aria-invalid={!!err.contact}
-          defaultValue={v.contact}
+          defaultValue={v.name}
+          error={err.name}
         />
-        {err.contact && <span className="field-error">{err.contact}</span>}
+        <TextField
+          id={`${id}-contact`}
+          name="contact"
+          label={c.contactLabel || 'Телефон или Telegram'}
+          autoComplete="tel"
+          required
+          defaultValue={v.contact}
+          error={err.contact}
+        />
       </div>
-      <div className="field">
-        <label htmlFor="lf-date">Дата праздника</label>
-        <input
-          id="lf-date"
+      {showType && (
+        <SelectField
+          id={`${id}-type`}
+          name="eventType"
+          label={c.eventTypeLabel || 'Что празднуем'}
+          defaultValue={v.eventType || defaultType || types[0]?.value}
+          options={types.map((t) => ({ label: t.label, value: t.value }))}
+        />
+      )}
+      {show('date') ? (
+        <TextField
+          key={day}
+          id={`${id}-date`}
           name="date"
           type="date"
-          min={today}
-          defaultValue={v.date}
-          onChange={(e) => {
-            const v = e.currentTarget.value
-            if (!v) return setStatus(null)
-            startCheck(async () => {
-              const s = await checkDate(v)
-              setStatus(s)
-              goal('date_check', { status: s })
-            })
-          }}
+          label={c.dateLabel || 'Дата'}
+          defaultValue={v.date || day}
         />
-        <span className="date-status" aria-live="polite">
-          {checking ? 'Проверяю…' : status ? dateText[status] : ''}
-        </span>
-      </div>
-      <div className="field">
-        <label htmlFor="lf-type">Что празднуем</label>
-        <select id="lf-type" name="eventType" defaultValue={v.eventType || defaultType || ''}>
-          <option value="">Выберите</option>
-          {eventTypeOptions.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      </div>
-      {!compact && (
-        <>
-          <div className="field">
-            <label htmlFor="lf-guests">Сколько гостей</label>
-            <input id="lf-guests" name="guests" type="number" min={1} max={5000} inputMode="numeric" defaultValue={v.guests} />
-          </div>
-          <div className="field field-wide">
-            <label htmlFor="lf-message">Что важно знать (по желанию)</label>
-            <textarea id="lf-message" name="message" defaultValue={v.message} />
-          </div>
-        </>
+      ) : (
+        day && <input type="hidden" name="date" value={day} />
+      )}
+      {show('guests') && (
+        <TextField
+          id={`${id}-guests`}
+          name="guests"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={5000}
+          label={c.guestsLabel || 'Сколько гостей'}
+          defaultValue={v.guests}
+        />
+      )}
+      {show('message') && (
+        <TextArea id={`${id}-msg`} name="message" label={c.messageLabel || 'Комментарий'} defaultValue={v.message} />
       )}
 
-      <input type="hidden" name="page" value={meta.page} />
-      <input type="hidden" name="utm" value={meta.utm} />
+      <input type="hidden" name="page" value={page} />
+      <input type="hidden" name="utm" value={utm} />
       <label className="honeypot" aria-hidden="true">
         Компания
         <input name="company" tabIndex={-1} autoComplete="off" />
       </label>
 
-      <label className="consent">
-        <input type="checkbox" name="consent" required aria-invalid={!!err.consent} />
-        <span>
-          {CONSENT_TEXT.replace(' в соответствии с политикой конфиденциальности.', ' в соответствии с ')}
-          <Link href="/privacy">политикой конфиденциальности</Link>.
-          {err.consent && (
-            <>
-              <br />
-              <span className="field-error">{err.consent}</span>
-            </>
-          )}
-        </span>
-      </label>
+      <ConsentCheck
+        text={c.consentText || CONSENT_TEXT}
+        linkText={c.consentLinkText}
+        href={privacyHref}
+        error={err.consent}
+      />
 
-      <div className="form-footer">
-        <button className="btn btn-primary" type="submit" disabled={pending}>
-          {pending ? 'Отправляю…' : 'Отправить заявку'}
+      <div className="form__actions">
+        <button className="btn btn--accent btn--lg" type="submit" disabled={pending}>
+          {pending ? c.sendingText || '…' : c.submitText || 'Отправить заявку'}
+          {!pending && <ArrowRight />}
         </button>
-        {state && !state.ok && (
-          <span className="form-message" role="alert">
-            {state.message}
-          </span>
-        )}
+        {aside}
       </div>
+      {state?.code === 'error' && c.errorText && (
+        <p className="field__error" role="alert">
+          {c.errorText}
+        </p>
+      )}
     </form>
   )
 }

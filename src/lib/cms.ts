@@ -35,7 +35,7 @@ export const isDraft = cache(async () => {
 const pub = async () => ((await isDraft()) ? {} : published)
 
 export const getSettings = cache(() =>
-  safe<Partial<Setting>>('settings', (p) => p.findGlobal({ slug: 'settings', depth: 0 }), {}),
+  safe<Partial<Setting>>('settings', (p) => p.findGlobal({ slug: 'settings', depth: 1 }), {}),
 )
 
 export const getHome = cache(async () => {

@@ -4707,6 +4707,64 @@ export interface Setting {
    * Только честно. Пример: «На декабрь осталось 3 свободные пятницы». До 80 символов.
    */
   urgencyText?: string | null;
+  afisha?: {
+    /**
+     * Пример: «(05) Афиша». До 40 символов.
+     */
+    label?: string | null;
+    /**
+     * Пример: «Афиша». До 30 символов.
+     */
+    title?: string | null;
+    /**
+     * Пример: «Свои вечера: фейковая свадьба, «Городской дозор», игры. Приходите участником — заодно посмотрите, как я веду.». До 200 символов.
+     */
+    intro?: string | null;
+    /**
+     * Пример: «Скоро». До 30 символов.
+     */
+    upcomingLabel?: string | null;
+    /**
+     * Пример: «Новых событий пока нет — анонсы первыми в Telegram-канале.». До 120 символов.
+     */
+    emptyText?: string | null;
+    /**
+     * Пример: «Уже прошли». До 30 символов.
+     */
+    pastLabel?: string | null;
+    /**
+     * Пример: «Записаться». До 24 символов.
+     */
+    registerText?: string | null;
+    /**
+     * Пример: «Записаться на событие». До 40 символов.
+     */
+    formTitle?: string | null;
+  };
+  blog?: {
+    /**
+     * Пример: «(06) Блог». До 40 символов.
+     */
+    label?: string | null;
+    /**
+     * Пример: «Блог». До 30 символов.
+     */
+    title?: string | null;
+    /**
+     * До 200 символов.
+     */
+    intro?: string | null;
+    /**
+     * Пример: «Статьи скоро появятся.». До 120 символов.
+     */
+    emptyText?: string | null;
+  };
+  privacyPage?: {
+    /**
+     * Пример: «Политика обработки персональных данных». До 60 символов.
+     */
+    title?: string | null;
+  };
   notFound?: {
     /**
      * Пример: «Такой страницы нет». До 30 символов.
@@ -5318,6 +5376,31 @@ export interface SettingsSelect<T extends boolean = true> {
   payments?: T;
   urgencyEnabled?: T;
   urgencyText?: T;
+  afisha?:
+    | T
+    | {
+        label?: T;
+        title?: T;
+        intro?: T;
+        upcomingLabel?: T;
+        emptyText?: T;
+        pastLabel?: T;
+        registerText?: T;
+        formTitle?: T;
+      };
+  blog?:
+    | T
+    | {
+        label?: T;
+        title?: T;
+        intro?: T;
+        emptyText?: T;
+      };
+  privacyPage?:
+    | T
+    | {
+        title?: T;
+      };
   notFound?:
     | T
     | {
