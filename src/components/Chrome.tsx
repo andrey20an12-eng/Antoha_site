@@ -1,123 +1,123 @@
 import Link from 'next/link'
 
-import type { Setting } from '@/payload-types'
-import { defaults } from '@/lib/defaults'
+import type { Footer, Header, Setting } from '@/payload-types'
+import { contactLink, resolveLink, type CmsLink as CmsLinkData } from '@/lib/links'
 
-const tgLink = (u?: string | null) => `https://t.me/${(u || defaults.telegram).replace(/^@/, '')}`
-const telLink = (p?: string | null) => (p ? `tel:${p.replace(/[^\d+]/g, '')}` : null)
+import { MenuPopover, NavLinks } from './ChromeClient'
+import { Button } from './ui/Button'
+import { CmsLink } from './ui/CmsLink'
+import { ContactIcon } from './ui/Icons'
 
-export function Header({ settings }: { settings: Partial<Setting> }) {
+type S = Partial<Setting>
+
+const links = (items: { link?: CmsLinkData | null }[] | null | undefined, s: S) =>
+  (items ?? []).map((i) => resolveLink(i.link, s)).filter((l) => l !== null)
+
+/** Плашка срочности над шапкой. Только честный текст из настроек. */
+export function UrgencyBar({ settings }: { settings: S }) {
+  if (!settings.urgencyEnabled || !settings.urgencyText) return null
   return (
-    <>
-      {settings.urgencyEnabled && settings.urgencyText && <div className="urgency">{settings.urgencyText}</div>}
-      <header className="header">
-        <div className="wrap header-inner">
-          <Link href="/" className="logo">
-            Антон Лешко
-          </Link>
-          <nav className="nav" aria-label="Основное меню">
-            <Link href="/#formats">Форматы</Link>
-            <Link href="/#evening">Как проходит вечер</Link>
-            <Link href="/afisha">Афиша</Link>
-            <Link href="/blog">Блог</Link>
-            <Link href="/#contact">Контакты</Link>
-          </nav>
-          <span className="header-clock" data-clock aria-hidden="true">
-            17:00
-          </span>
-          <Link href="/#contact" className="btn btn-primary">
-            Проверить дату
-          </Link>
-        </div>
-      </header>
-    </>
+    <p className="urgency mono">
+      <span className="dot live" aria-hidden="true" />
+      {settings.urgencyText}
+    </p>
   )
 }
 
-export function Footer({ settings }: { settings: Partial<Setting> }) {
-  const tel = telLink(settings.phone)
+/** Шапка: логотип, строка, меню, кнопка «Свободна ли дата?»; на телефоне — кнопка «Меню». */
+export function SiteHeader({ header, settings }: { header: Partial<Header>; settings: S }) {
+  const nav = links(header.nav, settings)
+  const cta = resolveLink(header.cta, settings)
+  const logo = header.logoText || settings.siteName || 'Антон Лешко'
   return (
-    <footer className="footer">
-      <div className="wrap footer-grid">
-        <div>
-          <strong>Антон Лешко</strong>
-          <p>Ведущий мероприятий. {settings.workArea || defaults.workArea}.</p>
+    <header className="header pad">
+      <Link href="/" className="header__logo">
+        {logo}
+      </Link>
+      {header.tagline && <span className="mono header__tagline hide-s">{header.tagline}</span>}
+      {nav.length > 0 && <NavLinks links={nav} />}
+      <Button
+        link={cta}
+        variant="ink"
+        size="sm"
+        icon="none"
+        pulse={header.ctaPulse ?? true}
+        className={`header__cta${nav.length ? '' : ' push-right'}`}
+      />
+      <button type="button" className="header__menu-btn" popoverTarget="site-menu" aria-haspopup="dialog">
+        {header.menuText || 'Меню'}
+      </button>
+      <MenuPopover logo={logo} closeLabel="Закрыть меню">
+        <ul className="menu__list">
+          {nav.map((l) => (
+            <li key={l.href + l.label}>
+              <CmsLink link={l} />
+            </li>
+          ))}
+        </ul>
+        <div style={{ marginTop: 32 }}>
+          <Button link={cta} variant="accent" size="lg" className="btn--block" />
         </div>
-        <div>
-          <strong>Связаться</strong>
-          <p>
-            <a href={tgLink(settings.telegram)}>Telegram</a>
-            {tel && (
-              <>
-                <br />
-                <a href={tel}>{settings.phone}</a>
-              </>
-            )}
-            {settings.email && (
-              <>
-                <br />
-                <a href={`mailto:${settings.email}`}>{settings.email}</a>
-              </>
-            )}
-            <br />
-            <a href={`https://t.me/${settings.telegramChannel || defaults.telegramChannel}`}>Канал в Telegram</a>
-            {settings.vk && (
-              <>
-                <br />
-                <a href={settings.vk}>VK</a>
-              </>
-            )}
-          </p>
-        </div>
-        <div>
-          <strong>Документы</strong>
-          <p>
-            {settings.legalName && (
-              <>
-                {settings.legalName}
-                {settings.inn && <>, ИНН {settings.inn}</>}
-                {settings.ogrnip && <>, ОГРНИП {settings.ogrnip}</>}
-                <br />
-              </>
-            )}
-            Работаю по договору с предоплатой.
-            {settings.payments && (
-              <>
-                <br />
-                Оплата: {settings.payments}
-              </>
-            )}
-            <br />
-            <Link href="/privacy">Политика конфиденциальности</Link>
-          </p>
-        </div>
-      </div>
+      </MenuPopover>
+    </header>
+  )
+}
+
+/** Подвал: подпись, ссылки связи, реквизиты и политика */
+export function SiteFooter({ footer, settings }: { footer: Partial<Footer>; settings: S }) {
+  const items = links(footer.links, settings)
+  const policy = resolveLink(footer.policy, settings)
+  const legal = footer.showLegal !== false && settings.legalName
+    ? [settings.legalName, settings.inn && `ИНН ${settings.inn}`, settings.ogrnip && `ОГРНИП ${settings.ogrnip}`]
+        .filter(Boolean)
+        .join(', ')
+    : ''
+  return (
+    <footer className="footer pad">
+      {footer.copyright && <span className="mono mono--muted">{footer.copyright}</span>}
+      {items.length > 0 && (
+        <nav aria-label="Связь" className="mono footer__links">
+          {items.map((l) => (
+            <CmsLink key={l.href} link={l} />
+          ))}
+        </nav>
+      )}
+      {(legal || policy) && (
+        <span className="mono mono--muted footer__legal">
+          {legal}
+          {legal && policy && ' · '}
+          <CmsLink link={policy} />
+        </span>
+      )}
     </footer>
   )
 }
 
-export function StickyBar({ settings }: { settings: Partial<Setting> }) {
-  const tel = telLink(settings.phone)
+/** Панель связи на телефоне: до трёх круглых кнопок и большая кнопка заявки */
+export function ContactBar({ settings }: { settings: S }) {
+  const bar = settings.contactBar
+  if (bar?.show === false) return null
+  const icons = (bar?.icons ?? ['telegram', 'phone'])
+    .map((k) => ({ kind: k, link: contactLink(k, settings) }))
+    .filter((i) => i.link)
+  const main = resolveLink(bar?.main, settings)
+  if (!icons.length && !main) return null
+  const aria: Record<string, string> = {
+    telegram: 'Написать в Telegram',
+    channel: 'Telegram-канал',
+    phone: 'Позвонить',
+    vk: 'Написать во VK',
+    max: 'Написать в MAX',
+    email: 'Написать на почту',
+  }
   return (
-    <nav className="sticky-bar" aria-label="Быстрая связь">
-      <a href={tgLink(settings.telegram)}>Telegram</a>
-      {tel && <a href={tel}>Позвонить</a>}
-      <Link href="/#contact" className="is-main">
-        Заявка
-      </Link>
+    <nav className="contact-bar" aria-label="Быстрая связь">
+      {icons.map((i) => (
+        <CmsLink key={i.kind} link={i.link} className="contact-bar__icon" aria-label={aria[i.kind] ?? i.kind}>
+          <ContactIcon kind={i.kind} />
+        </CmsLink>
+      ))}
+      {main && <CmsLink link={main} className="contact-bar__main" />}
     </nav>
   )
 }
-
-export function ContactLinks({ settings }: { settings: Partial<Setting> }) {
-  const tel = telLink(settings.phone)
-  return (
-    <div className="contact-links">
-      <a href={tgLink(settings.telegram)}>Написать в Telegram</a>
-      {tel && <a href={tel}>{settings.phone}</a>}
-      {settings.max && <a href={settings.max}>MAX / WhatsApp</a>}
-    </div>
-  )
-}
-
-export { tgLink }

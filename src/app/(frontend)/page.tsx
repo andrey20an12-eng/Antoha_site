@@ -1,13 +1,15 @@
 import Link from 'next/link'
 
-import { ContactLinks, tgLink } from '@/components/Chrome'
 import { CodeText } from '@/components/CodeWords'
-import { EveningTimeline } from '@/components/EveningTimeline'
 import { JsonLd } from '@/components/JsonLd'
 import { LeadForm } from '@/components/LeadForm'
 import { asMedia, MediaImg } from '@/components/MediaImg'
 import { getClients, getHome, getReviews, getServices, getSettings, getUpcomingEvents, siteUrl } from '@/lib/cms'
 import { defaults } from '@/lib/defaults'
+import { contactLink } from '@/lib/links'
+
+// Временная главная v1 без «вечера»: на этапе 3 её заменит рендер блоков из админки
+const tgLink = (u?: string | null) => contactLink('telegram', { telegram: u || defaults.telegram })?.href ?? '#'
 import { eventTypeLabel } from '@/fields/options'
 
 export const revalidate = 3600
@@ -36,9 +38,6 @@ export default async function HomePage() {
   ])
 
   const words = (home.codeWords?.length ? home.codeWords : defaults.codeWords).map((w) => w.word.toUpperCase())
-  const timeline = home.timeline?.length
-    ? home.timeline.map((m) => ({ time: m.time, title: m.title, guests: m.guests ?? '', host: m.host ?? '' }))
-    : defaults.timeline
   const steps = home.process?.length ? home.process : defaults.process
   const video = asMedia(home.heroVideo)
   const poster = asMedia(home.heroPoster)
@@ -85,19 +84,6 @@ export default async function HomePage() {
           ) : (
             <p className="arch-note">Здесь будет короткое видео с праздника — загружается в админке.</p>
           )}
-        </div>
-      </section>
-
-      <section id="evening" className="section" aria-labelledby="evening-title">
-        <div className="wrap">
-          <h2 id="evening-title" className="section-title">
-            Как проходит вечер со мной
-          </h2>
-          <p className="lead-text" style={{ marginBottom: '3rem' }}>
-            Сценарий расписан по минутам, но в нём всегда есть место импровизации. Хороший вечер — это когда гости не
-            замечают ни одной накладки.
-          </p>
-          <EveningTimeline moments={timeline} words={words} />
         </div>
       </section>
 
@@ -234,7 +220,6 @@ export default async function HomePage() {
             <p className="lead-text">
               Выберите дату — сразу покажу, свободна ли она. Оставьте контакт, и я отвечу в течение дня.
             </p>
-            <ContactLinks settings={settings} />
           </div>
           <LeadForm />
         </div>

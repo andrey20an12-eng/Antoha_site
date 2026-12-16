@@ -120,7 +120,9 @@ function burst(c: HTMLCanvasElement | null) {
   c.width = innerWidth * dpr
   c.height = innerHeight * dpr
   ctx.scale(dpr, dpr)
-  const colors = ['#ffe7a8', '#c8456b', '#f3d9b1', '#4b2a6b', '#ffffff']
+  // v4: чёрный, графит, линии и акцент из настроек сайта
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2F3CFF'
+  const colors = ['#0A0A0A', '#6B6B66', '#C9C9C4', accent, accent]
   const parts = Array.from({ length: 140 }, () => ({
     x: innerWidth / 2 + (Math.random() - 0.5) * innerWidth * 0.4,
     y: innerHeight + 10,
