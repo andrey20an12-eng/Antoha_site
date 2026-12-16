@@ -15,14 +15,14 @@ export type LeadState = {
   values?: LeadValues
 } | null
 
-// Простая защита от спама: не чаще 3 заявок за 10 минут с одного IP (в памяти процесса)
+// Простая защита от спама: не чаще N заявок за 10 минут с одного IP (N — «Подключения → Антиспам», в памяти процесса)
 const hits = new Map<string, number[]>()
-function rateLimited(ip: string) {
+function rateLimited(ip: string, max: number) {
   const now = Date.now()
   const recent = (hits.get(ip) ?? []).filter((t) => now - t < 10 * 60 * 1000)
   recent.push(now)
   hits.set(ip, recent)
-  return recent.length > 3
+  return recent.length > max
 }
 
 const str = (v: FormDataEntryValue | null, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
@@ -33,7 +33,9 @@ export async function submitLead(_prev: LeadState, form: FormData): Promise<Lead
 
   const h = await headers()
   const ip = (h.get('x-forwarded-for') || h.get('x-real-ip') || 'local').split(',')[0].trim()
-  if (rateLimited(ip)) {
+  const { getIntegrations } = await import('@/lib/integrations')
+  const limit = (await getIntegrations(await getClient())).antispam.rateLimit
+  if (rateLimited(ip, limit)) {
     return {
       ok: false,
       code: 'error',

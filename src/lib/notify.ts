@@ -1,6 +1,7 @@
 import type { Payload } from 'payload'
 
 import { eventTypeLabel } from '../fields/options'
+import { getIntegrations, sendMail, sendTelegram } from './integrations'
 
 type LeadDoc = {
   id: number | string
@@ -34,54 +35,50 @@ const lines = (lead: LeadDoc) => [
   ['UTM', lead.utm || '—'],
 ]
 
-/** Telegram. TELEGRAM_API_BASE можно поменять на свой прокси, если api.telegram.org недоступен с сервера. */
-async function sendTelegram(lead: LeadDoc) {
-  const token = process.env.TELEGRAM_BOT_TOKEN
-  const chatIds = (process.env.TELEGRAM_CHAT_ID || '').split(',').map((s) => s.trim()).filter(Boolean)
-  if (!token || chatIds.length === 0) return false
-  const base = (process.env.TELEGRAM_API_BASE || 'https://api.telegram.org').replace(/\/$/, '')
+const telegramText = (lead: LeadDoc) => {
   const admin = (process.env.SITE_URL || '').replace(/\/$/, '')
-  const text =
+  return (
     `🎤 <b>Новая заявка с сайта</b>\n\n` +
     lines(lead)
       .map(([k, v]) => `<b>${esc(k)}:</b> ${esc(v)}`)
       .join('\n') +
     (admin ? `\n\n<a href="${admin}/admin/collections/leads/${lead.id}">Открыть в админке</a>` : '')
-
-  const results = await Promise.all(
-    chatIds.map((chat_id) =>
-      fetch(`${base}/bot${token}/sendMessage`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ chat_id, text, parse_mode: 'HTML', disable_web_page_preview: true }),
-        signal: AbortSignal.timeout(8000),
-      }).then((r) => r.ok),
-    ),
   )
-  return results.some(Boolean)
 }
 
-async function sendEmail(lead: LeadDoc, payload: Payload) {
-  const to = process.env.LEAD_EMAIL_TO
-  if (!to || !process.env.SMTP_HOST) return false
-  await payload.sendEmail({
-    to,
-    subject: `Заявка с сайта: ${lead.name} — ${eventTypeLabel(lead.eventType) || 'событие'}`,
-    html: `<h2>Новая заявка</h2><table>${lines(lead)
-      .map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td>${esc(v)}</td></tr>`)
-      .join('')}</table>`,
-  })
-  return true
-}
+const emailHtml = (lead: LeadDoc) =>
+  `<h2>Новая заявка</h2><table>${lines(lead)
+    .map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td>${esc(v)}</td></tr>`)
+    .join('')}</table>`
 
 /**
- * Заявка всегда сохраняется в админке. Сверху — уведомления в Telegram и на почту:
- * если один канал недоступен, заявка не теряется.
+ * Заявка всегда сохраняется в админке. Сверху — уведомления в Telegram и на почту
+ * (данные — «Настройки → Подключения», иначе .env). Итог доставки пишется в заявку.
  */
 export async function notifyNewLead(lead: LeadDoc, payload: Payload) {
-  const [tg, mail] = await Promise.allSettled([sendTelegram(lead), sendEmail(lead, payload)])
-  if (tg.status === 'rejected') payload.logger.error({ err: tg.reason }, '[lead] telegram failed')
-  if (mail.status === 'rejected') payload.logger.error({ err: mail.reason }, '[lead] email failed')
-  const delivered = (tg.status === 'fulfilled' && tg.value) || (mail.status === 'fulfilled' && mail.value)
-  if (!delivered) payload.logger.warn(`[lead] #${lead.id}: уведомление не доставлено, заявка есть в админке`)
+  const cfg = await getIntegrations(payload)
+  const status: string[] = []
+
+  if (cfg.telegram.enabled && cfg.telegram.token && cfg.telegram.chats.length) {
+    const res = await sendTelegram(cfg.telegram, telegramText(lead))
+    const ok = res.filter((r) => r.ok).length
+    status.push(ok ? `Telegram ✓ (${ok}/${res.length})` : `Telegram ✗ ${res.map((r) => r.error).join('; ')}`)
+  } else {
+    status.push('Telegram не подключён')
+  }
+
+  if (cfg.email.enabled) {
+    try {
+      await sendMail(cfg.email, `Заявка с сайта: ${lead.name} — ${eventTypeLabel(lead.eventType) || 'событие'}`, emailHtml(lead))
+      status.push('почта ✓')
+    } catch (e) {
+      status.push(`почта ✗ ${(e as Error).message}`)
+    }
+  }
+
+  const delivery = status.join(' · ')
+  if (!/✓/.test(delivery)) payload.logger.warn(`[lead] #${lead.id}: уведомление не доставлено (${delivery}), заявка есть в админке`)
+  await payload
+    .update({ collection: 'leads', id: lead.id, data: { delivery }, overrideAccess: true, context: { skipNotify: true } })
+    .catch((e) => payload.logger.error(e))
 }
