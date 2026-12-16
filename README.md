@@ -116,13 +116,16 @@ pnpm dev                # http://localhost:3000 и /admin
 src/
   app/(frontend)/     сайт: главная, услуги /[slug], /afisha, /blog, /privacy, sitemap, /next/preview
   components/admin/   стартовая панель, подписи строк и блоков в админке
+  components/ui/      дизайн-система v4: кнопки, моно-подписи, ряды, чипы дат, поля, бегущая строка, иконки
+  app/(frontend)/fonts/  Inter Tight и JetBrains Mono (woff2, OFL) — без запросов к Google
+  app/(frontend)/next/ui витрина дизайн-системы /next/ui (видна только вошедшим в админку)
   app/(payload)/      админка /admin и API (файлы генерирует Payload)
   collections/        модели данных: заявки, календарь, услуги, пакеты, афиша, отзывы…
   blocks/             блоки страниц v4 (index.ts) и их названия (labels.ts)
   fields/             общие поля: ссылка, «Скрыть»/«Якорь», подписи с лимитами (common.ts), ЧПУ
   globals/            главная, шапка, подвал, настройки сайта
   seed/v4.ts          стартовое наполнение под дизайн v4
-  components/         SkyScroll (вечер при прокрутке), EveningTimeline, CodeWords, LeadForm…
+  components/         Chrome (шапка, подвал, панель связи), CodeWords, LeadForm…
   lib/                cms.ts (запросы), notify.ts (Telegram и почта), defaults.ts (тексты по умолчанию)
   migrations/         миграции базы
 scripts/              backup, restore, move-to-new-vps, deploy
