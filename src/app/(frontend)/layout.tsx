@@ -8,6 +8,7 @@ import { CodeWords } from '@/components/CodeWords'
 import { LivePreview } from '@/components/LivePreview'
 import { Metrika } from '@/components/Metrika'
 import { getFooter, getHeader, getHome, getSettings, isDraft, siteUrl } from '@/lib/cms'
+import { siteSuffix } from '@/lib/seo'
 import { accentVars } from '@/lib/theme'
 import { defaults } from '@/lib/defaults'
 
@@ -16,19 +17,24 @@ import { fontVars } from './fonts'
 export const revalidate = 3600
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSettings()
-  const name = settings.siteName || 'Антон Лешко'
+  const s = await getSettings()
+  const name = s.siteName || 'Антон Лешко'
+  const closed = s.allowIndexing === false
   return {
     metadataBase: new URL(siteUrl),
+    applicationName: name,
     title: {
-      default: `${name} — ведущий на свадьбу и корпоратив в Челябинске`,
-      template: `%s | ${settings.titleSuffix || `${name}, ведущий в Челябинске`}`,
+      default: s.defaultTitle || name,
+      template: `%s | ${siteSuffix(s)}`,
     },
-    description:
-      'Ведущий свадеб, корпоративов и юбилеев в Челябинске и области. Весело без пошлости, строгий тайминг, работа по договору.',
+    description: s.defaultDescription || undefined,
     openGraph: { type: 'website', locale: 'ru_RU', siteName: name },
-    verification: settings.yandexVerification ? { yandex: settings.yandexVerification } : undefined,
-    alternates: { canonical: '/' },
+    robots: closed ? { index: false, follow: false } : undefined,
+    verification: {
+      yandex: s.yandexVerification || undefined,
+      google: s.googleVerification || undefined,
+    },
+    formatDetection: { telephone: false },
   }
 }
 

@@ -6,7 +6,9 @@ import { JsonLd } from '@/components/JsonLd'
 import { MediaImg, mediaUrl } from '@/components/MediaImg'
 import { Mono } from '@/components/ui/Mono'
 import { dateLong } from '@/lib/dates'
-import { getPost, getPosts, getSettings, siteUrl } from '@/lib/cms'
+import { getPost, getPosts, getSettings } from '@/lib/cms'
+import { baseNodes, breadcrumbNode, graph, postNode } from '@/lib/schema'
+import { buildMetadata } from '@/lib/seo'
 
 export const revalidate = 3600
 export const dynamicParams = true
@@ -20,11 +22,15 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await getPost((await params).slug)
   if (!p) return {}
-  return {
-    title: p.meta?.title || p.title,
-    description: p.meta?.description || p.excerpt || undefined,
-    alternates: { canonical: `/blog/${p.slug}` },
-  }
+  return buildMetadata({
+    path: `/blog/${p.slug}`,
+    meta: p.meta,
+    title: p.title,
+    description: p.excerpt,
+    image: p.cover,
+    type: 'article',
+    publishedTime: p.publishedAt,
+  })
 }
 
 export default async function PostPage({ params }: Props) {
@@ -33,15 +39,15 @@ export default async function PostPage({ params }: Props) {
   return (
     <article>
       <JsonLd
-        data={{
-          '@context': 'https://schema.org',
-          '@type': 'BlogPosting',
-          headline: post.title,
-          datePublished: post.publishedAt || post.createdAt,
-          dateModified: post.updatedAt,
-          author: { '@type': 'Person', name: settings.siteName || 'Антон Лешко', url: siteUrl },
-          mainEntityOfPage: `${siteUrl}/blog/${post.slug}`,
-        }}
+        data={graph([
+          ...baseNodes(settings),
+          postNode(post),
+          breadcrumbNode([
+            { name: 'Главная', path: '/' },
+            { name: settings.blog?.title || 'Блог', path: '/blog' },
+            { name: post.title, path: `/blog/${post.slug}` },
+          ]),
+        ])}
       />
       <header className="page-head pad">
         <Mono>{dateLong(post.publishedAt || post.createdAt)}</Mono>

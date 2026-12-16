@@ -232,3 +232,39 @@ export const sourceField = (autoLabel: string, manualLabel = 'Выбрать в�
 })
 
 export const isManual = (_: unknown, s: Record<string, unknown>) => s?.source === 'manual'
+
+/**
+ * Данные видео для поисковиков (разметка VideoObject). Без названия, даты и обложки разметки не будет:
+ * Яндекс и Google такие видео не принимают.
+ */
+export const videoMetaField: Field = {
+  name: 'videoMeta',
+  label: 'Для поисковиков',
+  type: 'group',
+  admin: {
+    description:
+      'Чтобы видео показывалось в Яндекс Видео и Google: название, о чём оно и когда опубликовано. Обложку берём из поля «Обложка».',
+  },
+  fields: [
+    text('name', { label: 'Название видео', max: 100, example: 'Шоурил ведущего Антона Лешко' }),
+    textarea('description', { label: 'О чём видео', max: 300, example: 'Фрагменты свадеб и корпоративов за сезон.' }),
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'uploadDate',
+          label: 'Дата публикации',
+          type: 'date',
+          admin: { width: '50%', date: { pickerAppearance: 'dayOnly', displayFormat: 'd MMMM yyyy' } },
+        },
+        {
+          name: 'durationSec',
+          label: 'Длительность, секунд',
+          type: 'number',
+          min: 1,
+          admin: { width: '50%', placeholder: '60' },
+        },
+      ],
+    },
+  ],
+}

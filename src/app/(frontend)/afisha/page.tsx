@@ -1,23 +1,39 @@
 import type { Metadata } from 'next'
 
+import { JsonLd } from '@/components/JsonLd'
 import { ListRow } from '@/components/ListRow'
 import { PageHead } from '@/components/PageHead'
 import { Mono } from '@/components/ui/Mono'
 import { getPastEvents, getSettings, getUpcomingEvents } from '@/lib/cms'
 import { dateTime, dateLong } from '@/lib/dates'
+import { baseNodes, breadcrumbNode, graph } from '@/lib/schema'
+import { buildMetadata } from '@/lib/seo'
 
 export const revalidate = 3600
 
 export async function generateMetadata(): Promise<Metadata> {
   const a = (await getSettings()).afisha
-  return { title: a?.title || 'Афиша', description: a?.intro || undefined, alternates: { canonical: '/afisha' } }
+  return buildMetadata({
+    path: '/afisha',
+    meta: { title: a?.metaTitle, description: a?.metaDescription },
+    title: a?.title || 'Афиша',
+    description: a?.intro,
+  })
 }
 
 export default async function AfishaPage() {
   const [s, upcoming, past] = await Promise.all([getSettings(), getUpcomingEvents(20), getPastEvents()])
   const a = s.afisha ?? {}
+  const ld = graph([
+    ...baseNodes(s),
+    breadcrumbNode([
+      { name: 'Главная', path: '/' },
+      { name: a.title || 'Афиша', path: '/afisha' },
+    ]),
+  ])
   return (
     <>
+      <JsonLd data={ld} />
       <PageHead label={a.label} title={a.title || 'Афиша'} intro={a.intro} />
       <section className="pad section">
         {a.upcomingLabel && <Mono>{a.upcomingLabel}</Mono>}

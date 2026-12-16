@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   // Самодостаточная сборка для Docker: переносится на любой VPS
   output: 'standalone',
   poweredByHeader: false,
+  // Шрифты для карточек соцсетей читаются с диска — кладём их в standalone-сборку
+  outputFileTracingIncludes: { '/og/[[...path]]': ['./src/app/(frontend)/fonts/og/**'] },
   images: {
     formats: ['image/avif', 'image/webp'],
     localPatterns: [{ pathname: '/api/media/file/**' }],

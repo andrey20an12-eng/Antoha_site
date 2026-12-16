@@ -7,6 +7,14 @@ import { eventTypeOptions } from '../fields/options'
 import { slugField } from '../fields/slug'
 import { GROUP_CONTENT, GROUP_LEADS } from '../groups'
 import { revalidateHooks } from '../hooks/revalidate'
+import { seoHooks } from '../hooks/seo'
+
+/** Для всего, у чего есть свой адрес: сброс кэша + редирект при смене адреса + IndexNow */
+const pageHooks = {
+  beforeChange: seoHooks.beforeChange,
+  afterChange: [...revalidateHooks.afterChange, ...seoHooks.afterChange],
+  afterDelete: revalidateHooks.afterDelete,
+}
 
 const contentAccess = { read: publishedOrLoggedIn, create: loggedIn, update: loggedIn, delete: loggedIn }
 const plainAccess = { read: anyone, create: loggedIn, update: loggedIn, delete: loggedIn }
@@ -36,7 +44,7 @@ export const Pages: CollectionConfig = {
   },
   access: contentAccess,
   versions: draftVersions(),
-  hooks: revalidateHooks,
+  hooks: pageHooks,
   fields: [
     text('title', {
       label: 'Название страницы',
@@ -69,7 +77,7 @@ export const Services: CollectionConfig = {
   },
   access: contentAccess,
   versions: draftVersions(),
-  hooks: revalidateHooks,
+  hooks: pageHooks,
   defaultSort: 'order',
   fields: [
     {
@@ -210,7 +218,7 @@ export const Events: CollectionConfig = {
   },
   access: contentAccess,
   versions: draftVersions(20),
-  hooks: revalidateHooks,
+  hooks: pageHooks,
   defaultSort: 'startsAt',
   fields: [
     { name: 'title', label: 'Название', type: 'text', required: true },
@@ -222,9 +230,51 @@ export const Events: CollectionConfig = {
       required: true,
       admin: { date: { pickerAppearance: 'dayAndTime', displayFormat: 'd MMMM yyyy, HH:mm' } },
     },
+    {
+      name: 'endsAt',
+      label: 'Окончание',
+      type: 'date',
+      admin: {
+        date: { pickerAppearance: 'dayAndTime', displayFormat: 'd MMMM yyyy, HH:mm' },
+        description: 'Необязательно. Нужно Яндексу и Google для карточки события.',
+      },
+    },
+    {
+      name: 'eventStatus',
+      label: 'Статус',
+      type: 'select',
+      defaultValue: 'scheduled',
+      options: [
+        { label: 'По плану', value: 'scheduled' },
+        { label: 'Перенесено', value: 'rescheduled' },
+        { label: 'Отложено (новой даты пока нет)', value: 'postponed' },
+        { label: 'Отменено', value: 'cancelled' },
+      ],
+      admin: { position: 'sidebar' },
+    },
     { name: 'venue', label: 'Площадка', type: 'text' },
     { name: 'address', label: 'Адрес', type: 'text' },
-    { name: 'price', label: 'Стоимость участия', type: 'text', admin: { description: 'Например: 2 500 ₽' } },
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'price',
+          label: 'Стоимость участия',
+          type: 'text',
+          admin: { width: '50%', description: 'Как написать на сайте. Например: 2 500 ₽' },
+        },
+        {
+          name: 'priceAmount',
+          label: 'Цена числом, ₽',
+          type: 'number',
+          min: 0,
+          admin: {
+            width: '50%',
+            description: 'Для поисковиков: 2500. Бесплатно — 0. Пусто — цена в разметку не попадёт.',
+          },
+        },
+      ],
+    },
     {
       name: 'registrationUrl',
       label: 'Ссылка на регистрацию (Timepad и т. п.)',
@@ -271,6 +321,29 @@ export const Reviews: CollectionConfig = {
     { name: 'eventType', label: 'Тип события', type: 'select', options: eventTypeOptions },
     { name: 'eventDate', label: 'Дата праздника', type: 'date' },
     { name: 'text', label: 'Текст отзыва', type: 'textarea', required: true },
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'rating',
+          label: 'Оценка',
+          type: 'number',
+          min: 1,
+          max: 5,
+          admin: {
+            width: '50%',
+            step: 1,
+            description: 'Сколько звёзд поставил автор там, где оставил отзыв (1–5). Не ставил — оставьте пустым.',
+          },
+        },
+        {
+          name: 'reviewDate',
+          label: 'Когда оставлен отзыв',
+          type: 'date',
+          admin: { width: '50%', date: { pickerAppearance: 'dayOnly', displayFormat: 'd MMMM yyyy' } },
+        },
+      ],
+    },
     { name: 'photo', label: 'Фото', type: 'upload', relationTo: 'media' },
     { name: 'videoUrl', label: 'Видеоотзыв (ссылка)', type: 'text' },
     {
@@ -360,7 +433,7 @@ export const Posts: CollectionConfig = {
   admin: { useAsTitle: 'title', defaultColumns: ['title', 'publishedAt', '_status'], group: GROUP_CONTENT },
   access: contentAccess,
   versions: { drafts: true, maxPerDoc: 20 },
-  hooks: revalidateHooks,
+  hooks: pageHooks,
   defaultSort: '-publishedAt',
   fields: [
     { name: 'title', label: 'Заголовок', type: 'text', required: true },

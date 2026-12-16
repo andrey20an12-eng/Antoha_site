@@ -34,6 +34,7 @@ import { AdminIcon as AdminIcon_066c562e10ad4e70ff0de1a39f9b91f6 } from '@/compo
 import { AdminLogo as AdminLogo_066c562e10ad4e70ff0de1a39f9b91f6 } from '@/components/admin/Brand'
 import { OpenSiteLink as OpenSiteLink_0e7b23c75ea046975e1784ba01f82886 } from '@/components/admin/Dashboard'
 import { Dashboard as Dashboard_0e7b23c75ea046975e1784ba01f82886 } from '@/components/admin/Dashboard'
+import { SeoCheck as SeoCheck_5de2e99ebbbd9ebd145dbbd185dc9d0a } from '@/components/admin/SeoCheck'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { S3ClientUploadHandler as S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24 } from '@payloadcms/storage-s3/client'
 
@@ -75,6 +76,7 @@ export const importMap = {
   "@/components/admin/Brand#AdminLogo": AdminLogo_066c562e10ad4e70ff0de1a39f9b91f6,
   "@/components/admin/Dashboard#OpenSiteLink": OpenSiteLink_0e7b23c75ea046975e1784ba01f82886,
   "@/components/admin/Dashboard#Dashboard": Dashboard_0e7b23c75ea046975e1784ba01f82886,
+  "@/components/admin/SeoCheck#SeoCheck": SeoCheck_5de2e99ebbbd9ebd145dbbd185dc9d0a,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   "@payloadcms/storage-s3/client#S3ClientUploadHandler": S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24
 }

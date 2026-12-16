@@ -1,43 +1,37 @@
 import type { Metadata } from 'next'
 
-import { RenderBlocks } from '@/components/blocks'
+import { faqItems, RenderBlocks } from '@/components/blocks'
 import { JsonLd } from '@/components/JsonLd'
-import { mediaUrl } from '@/components/MediaImg'
 import { PageHead } from '@/components/PageHead'
-import { getHome, getSettings, isDraft, siteUrl } from '@/lib/cms'
+import { getHome, getReviews, getServices, getSettings, isDraft } from '@/lib/cms'
 import { defaults } from '@/lib/defaults'
-import { contactLink } from '@/lib/links'
+import { baseNodes, faqNode, graph, videoNodes } from '@/lib/schema'
+import { buildMetadata } from '@/lib/seo'
 
 export const revalidate = 3600
 
 export async function generateMetadata(): Promise<Metadata> {
   const home = await getHome()
-  const img = mediaUrl(home.meta?.image)
-  return {
-    title: home.meta?.title ? { absolute: home.meta.title } : undefined,
-    description: home.meta?.description || undefined,
-    alternates: { canonical: '/' },
-    openGraph: img ? { images: [img] } : undefined,
-  }
+  return buildMetadata({ path: '/', meta: home.meta })
 }
 
 /** Главная: блоки из «Главная страница» в админке */
 export default async function HomePage() {
-  const [home, settings, draft] = await Promise.all([getHome(), getSettings(), isDraft()])
+  const [home, settings, draft, reviews, services] = await Promise.all([
+    getHome(),
+    getSettings(),
+    isDraft(),
+    getReviews(undefined, 50),
+    getServices(),
+  ])
   const words = (home.codeWords?.length ? home.codeWords : defaults.codeWords).map((w) => w.word.toUpperCase())
-  const name = settings.siteName || 'Антон Лешко'
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'ProfessionalService',
-    name: `${name} — ведущий мероприятий`,
-    url: siteUrl,
-    telephone: settings.phone || undefined,
-    email: settings.email || undefined,
-    areaServed: settings.workArea || defaults.workArea,
-    founder: { '@type': 'Person', name, jobTitle: 'Ведущий мероприятий' },
-    sameAs: [contactLink('channel', settings)?.href, settings.vk].filter(Boolean),
-  }
+  // Сайт, ведущий (с отзывами и рейтингом — только проверенными), услуги, вопросы и видео главной
+  const jsonLd = graph([
+    ...baseNodes(settings, { reviews, services }),
+    faqNode(faqItems(home.layout), '/'),
+    ...videoNodes(home.layout),
+  ])
 
   return (
     <>

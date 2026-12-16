@@ -7,8 +7,10 @@ import { LeadForm } from '@/components/LeadForm'
 import { MediaImg, mediaUrl } from '@/components/MediaImg'
 import { Button } from '@/components/ui/Button'
 import { Mono } from '@/components/ui/Mono'
-import { getCaptchaKey, getEvent, getSettings, getUpcomingEvents, siteUrl } from '@/lib/cms'
+import { getCaptchaKey, getEvent, getPastEvents, getSettings, getUpcomingEvents } from '@/lib/cms'
 import { dateTime } from '@/lib/dates'
+import { baseNodes, breadcrumbNode, eventNode, graph } from '@/lib/schema'
+import { buildMetadata } from '@/lib/seo'
 
 export const revalidate = 3600
 export const dynamicParams = true
@@ -16,19 +18,20 @@ export const dynamicParams = true
 type Props = { params: Promise<{ slug: string }> }
 
 export async function generateStaticParams() {
-  return (await getUpcomingEvents(50)).filter((e) => e.slug).map((e) => ({ slug: e.slug as string }))
+  const [upcoming, past] = await Promise.all([getUpcomingEvents(50), getPastEvents()])
+  return [...upcoming, ...past].filter((e) => e.slug).map((e) => ({ slug: e.slug as string }))
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const e = await getEvent((await params).slug)
   if (!e) return {}
-  const img = mediaUrl(e.meta?.image) || mediaUrl(e.cover)
-  return {
-    title: e.meta?.title || e.title,
-    description: e.meta?.description || e.excerpt || undefined,
-    alternates: { canonical: `/afisha/${e.slug}` },
-    openGraph: img ? { images: [img] } : undefined,
-  }
+  return buildMetadata({
+    path: `/afisha/${e.slug}`,
+    meta: e.meta,
+    title: e.title,
+    description: e.excerpt,
+    image: e.cover,
+  })
 }
 
 export default async function EventPage({ params }: Props) {
@@ -36,23 +39,18 @@ export default async function EventPage({ params }: Props) {
   if (!e) notFound()
   const a = s.afisha ?? {}
   const isPast = new Date(e.startsAt) < new Date()
-  const name = s.siteName || 'Антон Лешко'
   return (
     <article>
       <JsonLd
-        data={{
-          '@context': 'https://schema.org',
-          '@type': 'Event',
-          name: e.title,
-          startDate: e.startsAt,
-          eventStatus: 'https://schema.org/EventScheduled',
-          eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-          location: { '@type': 'Place', name: e.venue || 'Челябинск', address: e.address || 'Челябинск' },
-          image: mediaUrl(e.cover) ? [`${siteUrl}${mediaUrl(e.cover)}`] : undefined,
-          description: e.excerpt || undefined,
-          organizer: { '@type': 'Person', name, url: siteUrl },
-          url: `${siteUrl}/afisha/${e.slug}`,
-        }}
+        data={graph([
+          ...baseNodes(s),
+          eventNode(s, e),
+          breadcrumbNode([
+            { name: 'Главная', path: '/' },
+            { name: a.title || 'Афиша', path: '/afisha' },
+            { name: e.title, path: `/afisha/${e.slug}` },
+          ]),
+        ])}
       />
       <header className="page-head pad">
         <Mono tone={isPast ? 'muted' : 'accent'} dot={isPast ? undefined : 'live'}>

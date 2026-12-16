@@ -6,7 +6,7 @@ import { LeadForm, type FormConfig } from '@/components/LeadForm'
 import { goal } from '@/components/Metrika'
 import { DateChip, type DateState } from '@/components/ui/DateChip'
 import { Play, SoundOff, SoundOn } from '@/components/ui/Icons'
-import { toEmbed } from '@/components/VideoEmbed'
+import { toEmbed } from '@/lib/video'
 
 /* ---------- Сменяющиеся слова в надзаголовке ---------- */
 export function RotatingWord({ words }: { words: string[] }) {
@@ -18,9 +18,8 @@ export function RotatingWord({ words }: { words: string[] }) {
   }, [words.length])
   return (
     <>
-      <span className="rotating" aria-hidden="true" key={i}>
-        {words[i]}
-      </span>
+      {/* Видимое слово рисует CSS (attr), чтобы в тексте H1 для поисковиков не было повтора: «на свадьбу, корпоратив…» */}
+      <span className="rotating css-text" aria-hidden="true" key={i} data-text={words[i]} />
       <span className="visually-hidden">{words.join(', ')}</span>
     </>
   )

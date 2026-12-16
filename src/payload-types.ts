@@ -78,6 +78,7 @@ export interface Config {
     leads: Lead;
     dates: CalendarDate;
     users: User;
+    redirects: Redirect;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
@@ -97,6 +98,7 @@ export interface Config {
     leads: LeadsSelect<false> | LeadsSelect<true>;
     dates: DatesSelect<false> | DatesSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
+    redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -413,6 +415,21 @@ export interface Page {
              * Пример: «Смотреть, как это было». До 32 символов.
              */
             buttonText?: string | null;
+            /**
+             * Чтобы видео показывалось в Яндекс Видео и Google: название, о чём оно и когда опубликовано. Обложку берём из поля «Обложка».
+             */
+            videoMeta?: {
+              /**
+               * Пример: «Шоурил ведущего Антона Лешко». До 100 символов.
+               */
+              name?: string | null;
+              /**
+               * Пример: «Фрагменты свадеб и корпоративов за сезон.». До 300 символов.
+               */
+              description?: string | null;
+              uploadDate?: string | null;
+              durationSec?: number | null;
+            };
             reviewMode?: ('auto' | 'manual' | 'none') | null;
             /**
              * Видны только отзывы с отметкой «реальный». Непроверенные на сайт не попадают.
@@ -809,6 +826,21 @@ export interface Page {
              * До 80 символов.
              */
             caption?: string | null;
+            /**
+             * Чтобы видео показывалось в Яндекс Видео и Google: название, о чём оно и когда опубликовано. Обложку берём из поля «Обложка».
+             */
+            videoMeta?: {
+              /**
+               * Пример: «Шоурил ведущего Антона Лешко». До 100 символов.
+               */
+              name?: string | null;
+              /**
+               * Пример: «Фрагменты свадеб и корпоративов за сезон.». До 300 символов.
+               */
+              description?: string | null;
+              uploadDate?: string | null;
+              durationSec?: number | null;
+            };
             id?: string | null;
             blockName?: string | null;
             blockType: 'video';
@@ -1008,6 +1040,10 @@ export interface Page {
      * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
      */
     image?: (number | null) | Media;
+    /**
+     * Для служебных страниц вроде «Спасибо за заявку»: в поиск и sitemap.xml не попадёт.
+     */
+    noindex?: boolean | null;
   };
   updatedAt: string;
   createdAt: string;
@@ -1289,6 +1325,21 @@ export interface Service {
              * Пример: «Смотреть, как это было». До 32 символов.
              */
             buttonText?: string | null;
+            /**
+             * Чтобы видео показывалось в Яндекс Видео и Google: название, о чём оно и когда опубликовано. Обложку берём из поля «Обложка».
+             */
+            videoMeta?: {
+              /**
+               * Пример: «Шоурил ведущего Антона Лешко». До 100 символов.
+               */
+              name?: string | null;
+              /**
+               * Пример: «Фрагменты свадеб и корпоративов за сезон.». До 300 символов.
+               */
+              description?: string | null;
+              uploadDate?: string | null;
+              durationSec?: number | null;
+            };
             reviewMode?: ('auto' | 'manual' | 'none') | null;
             /**
              * Видны только отзывы с отметкой «реальный». Непроверенные на сайт не попадают.
@@ -1685,6 +1736,21 @@ export interface Service {
              * До 80 символов.
              */
             caption?: string | null;
+            /**
+             * Чтобы видео показывалось в Яндекс Видео и Google: название, о чём оно и когда опубликовано. Обложку берём из поля «Обложка».
+             */
+            videoMeta?: {
+              /**
+               * Пример: «Шоурил ведущего Антона Лешко». До 100 символов.
+               */
+              name?: string | null;
+              /**
+               * Пример: «Фрагменты свадеб и корпоративов за сезон.». До 300 символов.
+               */
+              description?: string | null;
+              uploadDate?: string | null;
+              durationSec?: number | null;
+            };
             id?: string | null;
             blockName?: string | null;
             blockType: 'video';
@@ -1884,6 +1950,10 @@ export interface Service {
      * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
      */
     image?: (number | null) | Media;
+    /**
+     * Для служебных страниц вроде «Спасибо за заявку»: в поиск и sitemap.xml не попадёт.
+     */
+    noindex?: boolean | null;
   };
   /**
    * Латиницей через дефис, например «vedushchiy-na-svadbu». Пусто — соберётся из заголовка.
@@ -2001,12 +2071,21 @@ export interface Event {
    */
   slug?: string | null;
   startsAt: string;
+  /**
+   * Необязательно. Нужно Яндексу и Google для карточки события.
+   */
+  endsAt?: string | null;
+  eventStatus?: ('scheduled' | 'rescheduled' | 'postponed' | 'cancelled') | null;
   venue?: string | null;
   address?: string | null;
   /**
-   * Например: 2 500 ₽
+   * Как написать на сайте. Например: 2 500 ₽
    */
   price?: string | null;
+  /**
+   * Для поисковиков: 2500. Бесплатно — 0. Пусто — цена в разметку не попадёт.
+   */
+  priceAmount?: number | null;
   /**
    * Пусто — на сайте будет форма заявки на участие.
    */
@@ -2039,6 +2118,10 @@ export interface Event {
      * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
      */
     image?: (number | null) | Media;
+    /**
+     * Для служебных страниц вроде «Спасибо за заявку»: в поиск и sitemap.xml не попадёт.
+     */
+    noindex?: boolean | null;
   };
   updatedAt: string;
   createdAt: string;
@@ -2080,6 +2163,10 @@ export interface Post {
      * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
      */
     image?: (number | null) | Media;
+    /**
+     * Для служебных страниц вроде «Спасибо за заявку»: в поиск и sitemap.xml не попадёт.
+     */
+    noindex?: boolean | null;
   };
   updatedAt: string;
   createdAt: string;
@@ -2125,6 +2212,11 @@ export interface Review {
   eventType?: ('wedding' | 'corporate' | 'birthday' | 'graduation' | 'gender' | 'kids' | 'games' | 'other') | null;
   eventDate?: string | null;
   text: string;
+  /**
+   * Сколько звёзд поставил автор там, где оставил отзыв (1–5). Не ставил — оставьте пустым.
+   */
+  rating?: number | null;
+  reviewDate?: string | null;
   photo?: (number | null) | Media;
   videoUrl?: string | null;
   source: 'yandex' | '2gis' | 'gorko' | 'vk' | 'telegram' | 'direct';
@@ -2239,6 +2331,52 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * Переадресация со старых адресов на новые: Яндекс переносит позиции, посетители не видят «404». Когда меняете адрес опубликованной страницы, редирект создаётся сам.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "redirects".
+ */
+export interface Redirect {
+  id: number;
+  /**
+   * Путь на этом сайте, например «/uslugi/svadba». Можно вставить ссылку целиком — домен уберётся сам.
+   */
+  from: string;
+  toType?: ('doc' | 'path') | null;
+  /**
+   * Если потом поменяете адрес этой страницы, редирект поведёт на новый сам.
+   */
+  toDoc?:
+    | ({
+        relationTo: 'services';
+        value: number | Service;
+      } | null)
+    | ({
+        relationTo: 'pages';
+        value: number | Page;
+      } | null)
+    | ({
+        relationTo: 'events';
+        value: number | Event;
+      } | null)
+    | ({
+        relationTo: 'posts';
+        value: number | Post;
+      } | null);
+  /**
+   * Путь на этом сайте (/svadba, /afisha, /) или полная ссылка на другой сайт.
+   */
+  toPath?: string | null;
+  code: '301' | '302';
+  active?: boolean | null;
+  /**
+   * Для себя: откуда этот адрес.
+   */
+  note?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2399,6 +2537,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'users';
         value: number | User;
+      } | null)
+    | ({
+        relationTo: 'redirects';
+        value: number | Redirect;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -2547,6 +2689,14 @@ export interface PagesSelect<T extends boolean = true> {
               video?: T;
               poster?: T;
               buttonText?: T;
+              videoMeta?:
+                | T
+                | {
+                    name?: T;
+                    description?: T;
+                    uploadDate?: T;
+                    durationSec?: T;
+                  };
               reviewMode?: T;
               review?: T;
               allReviews?:
@@ -2709,6 +2859,14 @@ export interface PagesSelect<T extends boolean = true> {
               url?: T;
               poster?: T;
               caption?: T;
+              videoMeta?:
+                | T
+                | {
+                    name?: T;
+                    description?: T;
+                    uploadDate?: T;
+                    durationSec?: T;
+                  };
               id?: T;
               blockName?: T;
             };
@@ -2794,6 +2952,7 @@ export interface PagesSelect<T extends boolean = true> {
         title?: T;
         description?: T;
         image?: T;
+        noindex?: T;
       };
   updatedAt?: T;
   createdAt?: T;
@@ -2910,6 +3069,14 @@ export interface ServicesSelect<T extends boolean = true> {
               video?: T;
               poster?: T;
               buttonText?: T;
+              videoMeta?:
+                | T
+                | {
+                    name?: T;
+                    description?: T;
+                    uploadDate?: T;
+                    durationSec?: T;
+                  };
               reviewMode?: T;
               review?: T;
               allReviews?:
@@ -3072,6 +3239,14 @@ export interface ServicesSelect<T extends boolean = true> {
               url?: T;
               poster?: T;
               caption?: T;
+              videoMeta?:
+                | T
+                | {
+                    name?: T;
+                    description?: T;
+                    uploadDate?: T;
+                    durationSec?: T;
+                  };
               id?: T;
               blockName?: T;
             };
@@ -3157,6 +3332,7 @@ export interface ServicesSelect<T extends boolean = true> {
         title?: T;
         description?: T;
         image?: T;
+        noindex?: T;
       };
   slug?: T;
   showOnHome?: T;
@@ -3194,9 +3370,12 @@ export interface EventsSelect<T extends boolean = true> {
   title?: T;
   slug?: T;
   startsAt?: T;
+  endsAt?: T;
+  eventStatus?: T;
   venue?: T;
   address?: T;
   price?: T;
+  priceAmount?: T;
   registrationUrl?: T;
   excerpt?: T;
   cover?: T;
@@ -3208,6 +3387,7 @@ export interface EventsSelect<T extends boolean = true> {
         title?: T;
         description?: T;
         image?: T;
+        noindex?: T;
       };
   updatedAt?: T;
   createdAt?: T;
@@ -3223,6 +3403,8 @@ export interface ReviewsSelect<T extends boolean = true> {
   eventType?: T;
   eventDate?: T;
   text?: T;
+  rating?: T;
+  reviewDate?: T;
   photo?: T;
   videoUrl?: T;
   source?: T;
@@ -3268,6 +3450,7 @@ export interface PostsSelect<T extends boolean = true> {
         title?: T;
         description?: T;
         image?: T;
+        noindex?: T;
       };
   updatedAt?: T;
   createdAt?: T;
@@ -3414,6 +3597,21 @@ export interface UsersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "redirects_select".
+ */
+export interface RedirectsSelect<T extends boolean = true> {
+  from?: T;
+  toType?: T;
+  toDoc?: T;
+  toPath?: T;
+  code?: T;
+  active?: T;
+  note?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3736,6 +3934,21 @@ export interface Home {
              * Пример: «Смотреть, как это было». До 32 символов.
              */
             buttonText?: string | null;
+            /**
+             * Чтобы видео показывалось в Яндекс Видео и Google: название, о чём оно и когда опубликовано. Обложку берём из поля «Обложка».
+             */
+            videoMeta?: {
+              /**
+               * Пример: «Шоурил ведущего Антона Лешко». До 100 символов.
+               */
+              name?: string | null;
+              /**
+               * Пример: «Фрагменты свадеб и корпоративов за сезон.». До 300 символов.
+               */
+              description?: string | null;
+              uploadDate?: string | null;
+              durationSec?: number | null;
+            };
             reviewMode?: ('auto' | 'manual' | 'none') | null;
             /**
              * Видны только отзывы с отметкой «реальный». Непроверенные на сайт не попадают.
@@ -4132,6 +4345,21 @@ export interface Home {
              * До 80 символов.
              */
             caption?: string | null;
+            /**
+             * Чтобы видео показывалось в Яндекс Видео и Google: название, о чём оно и когда опубликовано. Обложку берём из поля «Обложка».
+             */
+            videoMeta?: {
+              /**
+               * Пример: «Шоурил ведущего Антона Лешко». До 100 символов.
+               */
+              name?: string | null;
+              /**
+               * Пример: «Фрагменты свадеб и корпоративов за сезон.». До 300 символов.
+               */
+              description?: string | null;
+              uploadDate?: string | null;
+              durationSec?: number | null;
+            };
             id?: string | null;
             blockName?: string | null;
             blockType: 'video';
@@ -4349,6 +4577,10 @@ export interface Home {
      * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
      */
     image?: (number | null) | Media;
+    /**
+     * Для служебных страниц вроде «Спасибо за заявку»: в поиск и sitemap.xml не попадёт.
+     */
+    noindex?: boolean | null;
   };
   heroEyebrow?: string | null;
   heroTitle?: string | null;
@@ -4747,6 +4979,14 @@ export interface Setting {
      * Пример: «Записаться на событие». До 40 символов.
      */
     formTitle?: string | null;
+    /**
+     * Идёт в поиск целиком. Пусто — заголовок раздела + хвост из «Сайт и SEO». Пример: «Афиша: фейковая свадьба и квесты в Челябинске». До 70 символов.
+     */
+    metaTitle?: string | null;
+    /**
+     * Пусто — вступление. Пример: «Свои вечера ведущего Антона Лешко в Челябинске: фейковая свадьба, «Городской дозор», игры.». До 160 символов.
+     */
+    metaDescription?: string | null;
   };
   blog?: {
     /**
@@ -4765,6 +5005,14 @@ export interface Setting {
      * Пример: «Статьи скоро появятся.». До 120 символов.
      */
     emptyText?: string | null;
+    /**
+     * Идёт в поиск целиком. Пусто — заголовок раздела + хвост из «Сайт и SEO». Пример: «Блог ведущего: сценарии, конкурсы, советы». До 70 символов.
+     */
+    metaTitle?: string | null;
+    /**
+     * Пусто — вступление. Пример: «Как выбрать ведущего, собрать сценарий и обойтись без пошлых конкурсов.». До 160 символов.
+     */
+    metaDescription?: string | null;
   };
   privacyPage?: {
     /**
@@ -4822,15 +5070,99 @@ export interface Setting {
    */
   siteName?: string | null;
   /**
-   * Добавляется после названия страницы через «|». Пример: «Антон Лешко, ведущий в Челябинске». До 50 символов.
+   * Добавляется после названия страницы через «|», если у страницы не задан свой SEO-заголовок. Пример: «Антон Лешко, ведущий в Челябинске». До 50 символов.
    */
   titleSuffix?: string | null;
   /**
-   * 1200×630, когда у страницы нет своей.
+   * Запасной вариант для главной и служебных страниц. Пример: «Антон Лешко — ведущий на свадьбу и корпоратив в Челябинске». До 70 символов.
+   */
+  defaultTitle?: string | null;
+  /**
+   * Яндекс показывает под заголовком в поиске около 160 символов. Пример: «Ведущий свадеб, корпоративов и юбилеев в Челябинске и области. Весело без пошлости, работа по договору.». До 160 символов.
+   */
+  defaultDescription?: string | null;
+  /**
+   * 1200×630, когда у страницы нет своей. Лучше всего — Антон + имя.
    */
   ogImage?: (number | null) | Media;
+  /**
+   * Белая карточка в стиле сайта: имя, крупный заголовок страницы и строка ниже.
+   */
+  ogAuto?: boolean | null;
+  /**
+   * Пример: «Ведущий мероприятий · Челябинск · с 2019». До 60 символов.
+   */
+  ogTagline?: string | null;
+  schema?: {
+    /**
+     * Пример: «Ведущий мероприятий». До 60 символов.
+     */
+    jobTitle?: string | null;
+    foundingYear?: number | null;
+    /**
+     * Пример: «Ведущий свадеб, корпоративов, юбилеев и выпускных в Челябинске и области.». До 300 символов.
+     */
+    description?: string | null;
+    /**
+     * Фото Антона для карточки в поиске. Пусто — в разметке без фото.
+     */
+    portrait?: (number | null) | Media;
+    /**
+     * Пример: «Челябинск». До 40 символов.
+     */
+    locality?: string | null;
+    /**
+     * Пример: «Челябинская область». До 60 символов.
+     */
+    region?: string | null;
+    /**
+     * Только туда, куда реально выезжаете. Пусто — берётся город и область выше.
+     */
+    areaServed?:
+      | {
+          /**
+           * Пример: «Копейск». До 60 символов.
+           */
+          name: string;
+          id?: string | null;
+        }[]
+      | null;
+    /**
+     * Только реальные цены. Пусто — не указывается. Пример: «от 15 000 ₽». До 40 символов.
+     */
+    priceRange?: string | null;
+    /**
+     * TenChat, Яндекс Услуги, Профи.ру, 2ГИС… Telegram-канал и VK из «Контактов» добавляются сами.
+     */
+    sameAs?:
+      | {
+          url: string;
+          id?: string | null;
+        }[]
+      | null;
+    /**
+     * В разметку попадают только отзывы с отметками «реальный» и «показывать». Рейтинг считается по их оценкам. Нет таких отзывов — нет и разметки.
+     */
+    reviewsMarkup?: boolean | null;
+  };
   metrikaId?: string | null;
+  /**
+   * Только код из content="…" метатега, без кавычек и тега.
+   */
   yandexVerification?: string | null;
+  /**
+   * Необязательно. Тоже только код из метатега.
+   */
+  googleVerification?: string | null;
+  /**
+   * Снимите галочку, пока сайт на тестовом адресе: robots.txt закроет весь сайт. Перед запуском — вернуть!
+   */
+  allowIndexing?: boolean | null;
+  /**
+   * После «Опубликовать» сайт сам отправляет адрес страницы в Яндекс — новые страницы попадают в поиск быстрее. Ключ создаётся автоматически.
+   */
+  indexNow?: boolean | null;
+  indexNowKey?: string | null;
   privacyPolicy?: {
     root: {
       type: string;
@@ -5011,6 +5343,14 @@ export interface HomeSelect<T extends boolean = true> {
               video?: T;
               poster?: T;
               buttonText?: T;
+              videoMeta?:
+                | T
+                | {
+                    name?: T;
+                    description?: T;
+                    uploadDate?: T;
+                    durationSec?: T;
+                  };
               reviewMode?: T;
               review?: T;
               allReviews?:
@@ -5173,6 +5513,14 @@ export interface HomeSelect<T extends boolean = true> {
               url?: T;
               poster?: T;
               caption?: T;
+              videoMeta?:
+                | T
+                | {
+                    name?: T;
+                    description?: T;
+                    uploadDate?: T;
+                    durationSec?: T;
+                  };
               id?: T;
               blockName?: T;
             };
@@ -5267,6 +5615,7 @@ export interface HomeSelect<T extends boolean = true> {
         title?: T;
         description?: T;
         image?: T;
+        noindex?: T;
       };
   heroEyebrow?: T;
   heroTitle?: T;
@@ -5453,6 +5802,8 @@ export interface SettingsSelect<T extends boolean = true> {
         pastLabel?: T;
         registerText?: T;
         formTitle?: T;
+        metaTitle?: T;
+        metaDescription?: T;
       };
   blog?:
     | T
@@ -5461,6 +5812,8 @@ export interface SettingsSelect<T extends boolean = true> {
         title?: T;
         intro?: T;
         emptyText?: T;
+        metaTitle?: T;
+        metaDescription?: T;
       };
   privacyPage?:
     | T
@@ -5487,9 +5840,41 @@ export interface SettingsSelect<T extends boolean = true> {
       };
   siteName?: T;
   titleSuffix?: T;
+  defaultTitle?: T;
+  defaultDescription?: T;
   ogImage?: T;
+  ogAuto?: T;
+  ogTagline?: T;
+  schema?:
+    | T
+    | {
+        jobTitle?: T;
+        foundingYear?: T;
+        description?: T;
+        portrait?: T;
+        locality?: T;
+        region?: T;
+        areaServed?:
+          | T
+          | {
+              name?: T;
+              id?: T;
+            };
+        priceRange?: T;
+        sameAs?:
+          | T
+          | {
+              url?: T;
+              id?: T;
+            };
+        reviewsMarkup?: T;
+      };
   metrikaId?: T;
   yandexVerification?: T;
+  googleVerification?: T;
+  allowIndexing?: T;
+  indexNow?: T;
+  indexNowKey?: T;
   privacyPolicy?: T;
   updatedAt?: T;
   createdAt?: T;
