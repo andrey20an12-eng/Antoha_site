@@ -15,7 +15,7 @@ const priceFmt = (n?: number | null) => (n ? `от ${n.toLocaleString('ru-RU')} 
 export async function Blocks({ blocks, service }: { blocks: Block[]; service: Service }) {
   return (
     <>
-      {blocks.map((b, i) => (
+      {blocks.filter((b) => !b.hidden).map((b, i) => (
         <BlockView key={b.id ?? i} block={b} service={service} first={i === 0} />
       ))}
     </>
@@ -34,7 +34,7 @@ async function BlockView({ block: b, service, first }: { block: Block; service: 
             {b.subheading && <p className="lead-text">{b.subheading}</p>}
             <div className="hero-actions">
               <a href="#contact" className="btn btn-primary">
-                {b.ctaLabel || 'Проверить свободную дату'}
+                {b.primary?.label || 'Проверить свободную дату'}
               </a>
             </div>
           </div>

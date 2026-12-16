@@ -14,13 +14,15 @@
     "generate:types": "cross-env NODE_OPTIONS=--no-deprecation payload generate:types",
     "generate:importmap": "cross-env NODE_OPTIONS=--no-deprecation payload generate:importmap",
     "lint": "cross-env NODE_OPTIONS=--no-deprecation eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "seed:v4": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed/v4.ts"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.2",
     "@fontsource/yeseva-one": "^5.3.1",
     "@payloadcms/db-postgres": "3.96.0",
     "@payloadcms/email-nodemailer": "3.96.0",
+    "@payloadcms/live-preview-react": "3.96.0",
     "@payloadcms/next": "3.96.0",
     "@payloadcms/plugin-seo": "3.96.0",
     "@payloadcms/richtext-lexical": "3.96.0",

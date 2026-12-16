@@ -1,58 +1,180 @@
 import type { CollectionConfig } from 'payload'
 
 import { anyone, isAdmin, loggedIn, publishedOrLoggedIn } from '../access'
-import { serviceBlocks } from '../blocks'
+import { allBlocks } from '../blocks'
+import { imageField, text } from '../fields/common'
 import { eventTypeOptions } from '../fields/options'
 import { slugField } from '../fields/slug'
+import { GROUP_CONTENT, GROUP_LEADS } from '../groups'
 import { revalidateHooks } from '../hooks/revalidate'
 
 const contentAccess = { read: publishedOrLoggedIn, create: loggedIn, update: loggedIn, delete: loggedIn }
 const plainAccess = { read: anyone, create: loggedIn, update: loggedIn, delete: loggedIn }
+
+/** Черновики, автосохранение и отложенная публикация для всего, что Антон правит как «страницу» */
+const draftVersions = (maxPerDoc = 30) => ({
+  drafts: { autosave: { interval: 1500 }, schedulePublish: true },
+  maxPerDoc,
+})
+
+const orderField = (label = 'Порядок') => ({
+  name: 'order',
+  label,
+  type: 'number' as const,
+  defaultValue: 10,
+  admin: { position: 'sidebar' as const, description: 'Меньше — выше. Шаг 10 оставляет место для новых.' },
+})
+
+export const Pages: CollectionConfig = {
+  slug: 'pages',
+  labels: { singular: 'Страница', plural: 'Страницы' },
+  admin: {
+    useAsTitle: 'title',
+    defaultColumns: ['title', 'slug', '_status', 'updatedAt'],
+    group: GROUP_CONTENT,
+    description: 'О себе, Цены, Подарочный сертификат, Партнёрам, Контакты, Игры, Под ключ, «Спасибо за заявку»…',
+  },
+  access: contentAccess,
+  versions: draftVersions(),
+  hooks: revalidateHooks,
+  fields: [
+    text('title', {
+      label: 'Название страницы',
+      max: 60,
+      required: true,
+      example: 'Подарочный сертификат',
+      hint: 'Для списка в админке и хлебных крошек. Заголовок на сайте задаётся в первом блоке.',
+    }),
+    slugField(),
+    {
+      name: 'layout',
+      label: 'Блоки страницы',
+      type: 'blocks',
+      labels: { singular: 'блок', plural: 'блоки' },
+      blocks: allBlocks,
+      admin: { initCollapsed: true },
+    },
+  ],
+}
+
 
 export const Services: CollectionConfig = {
   slug: 'services',
   labels: { singular: 'Услуга', plural: 'Услуги (посадочные)' },
   admin: {
     useAsTitle: 'title',
-    defaultColumns: ['title', 'eventType', 'slug', '_status'],
-    group: 'Сайт',
-    description: 'Отдельная страница под каждую услугу: свадьба, корпоратив, юбилей…',
+    defaultColumns: ['title', 'listName', 'showOnHome', 'homeOrder', '_status'],
+    group: GROUP_CONTENT,
+    description: 'Посадочная под каждую услугу: свадьба, корпоратив, юбилей… Отсюда же — строки списка форматов на главной.',
   },
   access: contentAccess,
-  versions: { drafts: true, maxPerDoc: 30 },
+  versions: draftVersions(),
   hooks: revalidateHooks,
   defaultSort: 'order',
   fields: [
-    { name: 'title', label: 'Название', type: 'text', required: true },
-    slugField(),
-    { name: 'eventType', label: 'Тип события', type: 'select', options: eventTypeOptions, required: true },
     {
-      name: 'excerpt',
-      label: 'Коротко (для карточки на главной)',
-      type: 'textarea',
-      maxLength: 180,
+      type: 'tabs',
+      tabs: [
+        {
+          label: 'В списке форматов',
+          description: 'Как услуга выглядит строкой в блоке «Список форматов».',
+          fields: [
+            text('title', {
+              label: 'Название услуги',
+              max: 60,
+              required: true,
+              example: 'Ведущий на свадьбу',
+              hint: 'Для админки и для Яндекса (title по умолчанию).',
+            }),
+            {
+              type: 'row',
+              fields: [
+                text('listName', {
+                  label: 'Слово в списке форматов',
+                  max: 14,
+                  example: 'Свадьбы',
+                  hint: 'Огромными буквами капсом. Пусто — название услуги.',
+                  width: '50%',
+                }),
+                {
+                  name: 'eventType',
+                  label: 'Тип события',
+                  type: 'select',
+                  options: eventTypeOptions,
+                  required: true,
+                  admin: { width: '50%', description: 'Связывает услугу с заявками, отзывами и пакетами.' },
+                },
+              ],
+            },
+            {
+              type: 'row',
+              fields: [
+                text('tag', { label: 'Подпись справа', max: 32, example: 'Любимый формат', width: '50%' }),
+                text('tagShort', {
+                  label: 'Подпись на телефоне',
+                  max: 22,
+                  example: 'Без кринжа',
+                  hint: 'Пусто — основная.',
+                  width: '50%',
+                }),
+              ],
+            },
+            imageField(
+              'hoverImage',
+              'Фото за курсором',
+              'Всплывает при наведении на строку (на телефоне — миниатюра). Ч/б, вертикальное 4:5.',
+            ),
+            {
+              name: 'excerpt',
+              label: 'Коротко (для карточек и описания в поиске)',
+              type: 'textarea',
+              maxLength: 180,
+            },
+            imageField('cover', 'Обложка карточки'),
+          ],
+        },
+        {
+          label: 'Страница услуги',
+          fields: [
+            {
+              name: 'layout',
+              label: 'Блоки страницы',
+              type: 'blocks',
+              labels: { singular: 'блок', plural: 'блоки' },
+              blocks: allBlocks,
+              admin: { initCollapsed: true },
+            },
+          ],
+        },
+      ],
     },
-    { name: 'cover', label: 'Обложка карточки', type: 'upload', relationTo: 'media' },
+    slugField(),
     {
-      name: 'order',
-      label: 'Порядок',
+      name: 'showOnHome',
+      label: 'Показывать на главной',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: { position: 'sidebar', description: 'Строка в списке форматов на главной.' },
+    },
+    {
+      name: 'homeOrder',
+      label: 'Порядок на главной',
       type: 'number',
       defaultValue: 10,
-      admin: { position: 'sidebar' },
+      admin: {
+        position: 'sidebar',
+        condition: (d) => Boolean(d?.showOnHome),
+        description: 'Меньше — выше: 10, 20, 30…',
+      },
     },
-    {
-      name: 'layout',
-      label: 'Блоки страницы',
-      type: 'blocks',
-      blocks: serviceBlocks,
-    },
+    orderField('Порядок в меню и списках'),
   ],
 }
 
 export const Packages: CollectionConfig = {
   slug: 'packages',
   labels: { singular: 'Пакет', plural: 'Пакеты и цены' },
-  admin: { useAsTitle: 'title', defaultColumns: ['title', 'service', 'priceFrom'], group: 'Сайт' },
+  admin: { useAsTitle: 'title', defaultColumns: ['title', 'service', 'priceFrom'], group: GROUP_CONTENT },
   access: plainAccess,
   hooks: revalidateHooks,
   defaultSort: 'order',
@@ -83,11 +205,11 @@ export const Events: CollectionConfig = {
   admin: {
     useAsTitle: 'title',
     defaultColumns: ['title', 'startsAt', 'venue', '_status'],
-    group: 'Сайт',
+    group: GROUP_CONTENT,
     description: 'Фейковая свадьба, «Городской дозор» и другие свои события. Прошедшие сами уходят в архив.',
   },
   access: contentAccess,
-  versions: { drafts: true, maxPerDoc: 20 },
+  versions: draftVersions(20),
   hooks: revalidateHooks,
   defaultSort: 'startsAt',
   fields: [
@@ -110,8 +232,18 @@ export const Events: CollectionConfig = {
       admin: { description: 'Пусто — на сайте будет форма заявки на участие.' },
     },
     { name: 'excerpt', label: 'Коротко', type: 'textarea', maxLength: 220 },
-    { name: 'cover', label: 'Обложка', type: 'upload', relationTo: 'media' },
+    imageField('cover', 'Обложка'),
     { name: 'description', label: 'Описание', type: 'richText' },
+    {
+      name: 'showOnHome',
+      label: 'Полоской на главной',
+      type: 'checkbox',
+      defaultValue: true,
+      admin: {
+        position: 'sidebar',
+        description: 'Ближайшее из отмеченных показывается полоской «Ближайшее событие».',
+      },
+    },
   ],
 }
 
@@ -121,11 +253,17 @@ export const Reviews: CollectionConfig = {
   admin: {
     useAsTitle: 'author',
     defaultColumns: ['author', 'eventType', 'source', 'verified', 'published'],
-    group: 'Сайт',
+    group: GROUP_CONTENT,
     description: 'Только реальные отзывы с подтверждённым источником. Выдуманные не публикуем.',
   },
   access: plainAccess,
-  hooks: revalidateHooks,
+  hooks: {
+    ...revalidateHooks,
+    // Непроверенный отзыв не может быть ни опубликованным, ни главным
+    beforeChange: [
+      ({ data }) => (data.verified ? data : { ...data, published: false, featured: false }),
+    ],
+  },
   defaultSort: '-eventDate',
   fields: [
     { name: 'author', label: 'Имя', type: 'text', required: true },
@@ -162,19 +300,40 @@ export const Reviews: CollectionConfig = {
       type: 'checkbox',
       admin: { position: 'sidebar', description: 'Показывается, только если отмечено и это, и «реальный».' },
     },
+    {
+      name: 'featured',
+      label: 'Главный отзыв',
+      type: 'checkbox',
+      admin: {
+        position: 'sidebar',
+        condition: (d) => Boolean(d?.verified),
+        description: 'Одна фраза под шоурилом на главной. Если отмечено несколько — берётся самый свежий.',
+      },
+    },
+    text('quote', {
+      label: 'Короткая цитата для шоурила',
+      max: 140,
+      hint: 'Самая сильная фраза из этого отзыва, дословно. Пусто — начало текста отзыва.',
+    }),
   ],
 }
 
 export const Clients: CollectionConfig = {
   slug: 'clients',
   labels: { singular: 'Клиент / кейс', plural: 'Клиенты и кейсы' },
-  admin: { useAsTitle: 'name', defaultColumns: ['name', 'publicAllowed'], group: 'Сайт' },
+  admin: { useAsTitle: 'name', defaultColumns: ['name', 'publicAllowed', 'showInMarquee', 'order'], group: GROUP_CONTENT },
   access: plainAccess,
   hooks: revalidateHooks,
   defaultSort: 'order',
   fields: [
     { name: 'name', label: 'Компания', type: 'text', required: true },
-    { name: 'logo', label: 'Логотип', type: 'upload', relationTo: 'media' },
+    text('shortName', {
+      label: 'Короткое имя (телефон)',
+      max: 16,
+      example: '«Терра»',
+      hint: 'Для бегущей строки на телефоне. Пусто — полное.',
+    }),
+    imageField('logo', 'Логотип'),
     { name: 'caseTitle', label: 'Кейс: что за событие', type: 'text' },
     { name: 'caseText', label: 'Кейс: что сделали и что получилось', type: 'textarea' },
     { name: 'guests', label: 'Гостей', type: 'number' },
@@ -184,6 +343,13 @@ export const Clients: CollectionConfig = {
       type: 'checkbox',
       admin: { position: 'sidebar', description: 'Без галочки компания на сайте не появится.' },
     },
+    {
+      name: 'showInMarquee',
+      label: 'В бегущей строке',
+      type: 'checkbox',
+      defaultValue: true,
+      admin: { position: 'sidebar', description: 'Работает только вместе с согласием выше.' },
+    },
     { name: 'order', label: 'Порядок', type: 'number', defaultValue: 10, admin: { position: 'sidebar' } },
   ],
 }
@@ -191,7 +357,7 @@ export const Clients: CollectionConfig = {
 export const Posts: CollectionConfig = {
   slug: 'posts',
   labels: { singular: 'Статья', plural: 'Блог' },
-  admin: { useAsTitle: 'title', defaultColumns: ['title', 'publishedAt', '_status'], group: 'Сайт' },
+  admin: { useAsTitle: 'title', defaultColumns: ['title', 'publishedAt', '_status'], group: GROUP_CONTENT },
   access: contentAccess,
   versions: { drafts: true, maxPerDoc: 20 },
   hooks: revalidateHooks,
@@ -219,11 +385,13 @@ export const CalendarDates: CollectionConfig = {
   admin: {
     useAsTitle: 'date',
     defaultColumns: ['date', 'status', 'note'],
-    group: 'Заявки',
-    description: 'Отмечайте занятые и забронированные даты — работает кнопка «Проверить дату» на сайте.',
+    group: GROUP_LEADS,
+    description:
+      'Отмечайте занятые и забронированные даты: чипы суббот на сайте обновятся сразу. Неотмеченная дата считается свободной.',
   },
   // Публично не читается: посетитель получает только статус через форму на сайте
   access: { read: loggedIn, create: loggedIn, update: loggedIn, delete: loggedIn },
+  hooks: revalidateHooks,
   defaultSort: 'date',
   fields: [
     {
@@ -256,7 +424,7 @@ export const Leads: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'eventType', 'date', 'contact', 'status', 'createdAt'],
-    group: 'Заявки',
+    group: GROUP_LEADS,
   },
   access: {
     create: () => false, // только через форму на сайте (серверный код)

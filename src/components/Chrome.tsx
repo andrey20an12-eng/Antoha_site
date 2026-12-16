@@ -102,9 +102,9 @@ export function StickyBar({ settings }: { settings: Partial<Setting> }) {
     <nav className="sticky-bar" aria-label="Быстрая связь">
       <a href={tgLink(settings.telegram)}>Telegram</a>
       {tel && <a href={tel}>Позвонить</a>}
-      <a href="/#contact" className="is-main">
+      <Link href="/#contact" className="is-main">
         Заявка
-      </a>
+      </Link>
     </nav>
   )
 }

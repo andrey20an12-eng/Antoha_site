@@ -8,9 +8,10 @@ import type { ReactNode } from 'react'
 
 import { Footer, Header, StickyBar } from '@/components/Chrome'
 import { CodeWords } from '@/components/CodeWords'
+import { LivePreview } from '@/components/LivePreview'
 import { Metrika } from '@/components/Metrika'
 import { SkyScroll } from '@/components/SkyScroll'
-import { getHome, getSettings, siteUrl } from '@/lib/cms'
+import { getHome, getSettings, isDraft, siteUrl } from '@/lib/cms'
 import { defaults } from '@/lib/defaults'
 
 export const revalidate = 3600
@@ -34,7 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = { themeColor: '#f3d9b1', width: 'device-width', initialScale: 1 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [settings, home] = await Promise.all([getSettings(), getHome()])
+  const [settings, home, draft] = await Promise.all([getSettings(), getHome(), isDraft()])
   const words = home.codeWords?.length ? home.codeWords : defaults.codeWords
 
   return (
@@ -46,7 +47,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <Footer settings={settings} />
         <StickyBar settings={settings} />
         <CodeWords words={words} />
-        <Metrika id={settings.metrikaId} />
+        {draft ? <LivePreview serverURL={siteUrl} /> : <Metrika id={settings.metrikaId} />}
       </body>
     </html>
   )
