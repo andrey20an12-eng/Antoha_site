@@ -2,6 +2,8 @@ import type { ServerProps } from 'payload'
 
 import { eventTypeLabel } from '@/fields/options'
 
+import { HowTo, Tasks } from './DashboardTasks'
+
 const TZ = 'Asia/Yekaterinburg' // Челябинск
 
 const dayKey = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: TZ })
@@ -63,7 +65,9 @@ export async function Dashboard({ payload }: ServerProps) {
   const admin = payload.config.routes.admin
 
   return (
-    <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', marginBottom: 32 }}>
+    <>
+    <Tasks admin={admin} />
+    <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', marginBottom: 24 }}>
       <section style={card}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
           <span style={mono}>Новые заявки</span>
@@ -95,15 +99,15 @@ export async function Dashboard({ payload }: ServerProps) {
       <section style={card}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
           <span style={mono}>Ближайшие субботы</span>
-          <a href={`${admin}/collections/dates/create`} style={{ fontSize: 13 }}>
-            Отметить дату →
+          <a href={`${admin}/collections/dates`} style={{ fontSize: 13 }}>
+            Календарь →
           </a>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, marginTop: 14 }}>
           {sats.map((d) => {
             const rec = byDay.get(dayKey(d))
             const v = statusView[rec?.status ?? 'free']
-            const href = rec ? `${admin}/collections/dates/${rec.id}` : `${admin}/collections/dates/create`
+            const href = `${admin}/collections/dates?day=${dayKey(d)}`
             return (
               <a
                 key={d.toISOString()}
@@ -120,33 +124,13 @@ export async function Dashboard({ payload }: ServerProps) {
           })}
         </div>
         <p style={{ color: 'var(--theme-elevation-500)', margin: '12px 0 0', fontSize: 13 }}>
-          Неотмеченная суббота на сайте показывается свободной.
+          Нажмите на дату, чтобы отметить «занята» или «бронь». Неотмеченная — на сайте свободна.
         </p>
       </section>
 
-      <section style={card}>
-        <span style={mono}>Быстрые действия</span>
-        <ul style={{ listStyle: 'none', margin: '12px 0 0', padding: 0, display: 'grid', gap: 8 }}>
-          <li>
-            <a href="/" target="_blank" rel="noreferrer">
-              Открыть сайт ↗
-            </a>
-          </li>
-          <li>
-            <a href={`${admin}/globals/home`}>Изменить главную</a>
-          </li>
-          <li>
-            <a href={`${admin}/collections/reviews/create`}>Добавить отзыв</a>
-          </li>
-          <li>
-            <a href={`${admin}/collections/events/create`}>Добавить событие в афишу</a>
-          </li>
-          <li>
-            <a href={`${admin}/globals/settings`}>Телефон, Telegram, цвет акцента</a>
-          </li>
-        </ul>
-      </section>
     </div>
+    <HowTo />
+    </>
   )
 }
 

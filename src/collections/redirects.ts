@@ -1,5 +1,7 @@
 import type { CollectionConfig, FieldHook } from 'payload'
 
+import { isSimple } from '../lib/simple-mode'
+
 import { isAdmin, loggedIn } from '../access'
 import { GROUP_SETTINGS } from '../groups'
 
@@ -37,6 +39,8 @@ export const Redirects: CollectionConfig = {
     useAsTitle: 'from',
     defaultColumns: ['from', 'toType', 'code', 'active', 'note'],
     group: GROUP_SETTINGS,
+    // Техническое: в «Простом режиме» раздела нет в меню (автоматические 301 при смене адреса работают всегда)
+    hidden: ({ user }) => isSimple(user),
     description:
       'Переадресация со старых адресов на новые: Яндекс переносит позиции, посетители не видят «404». Когда меняете адрес опубликованной страницы, редирект создаётся сам.',
   },

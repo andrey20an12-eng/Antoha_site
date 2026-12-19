@@ -26,6 +26,7 @@ import { Footer, Header, Home, Settings } from './globals'
 import { Integrations } from './globals/integrations'
 import { previewPath } from './lib/preview'
 import { migrations } from './migrations'
+import { simpleAdmin } from './plugins/simple-admin'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -118,6 +119,8 @@ plugins.push(
       },
     }),
 )
+// Последним: «Простой режим» для вкладок SEO, без вкладки «API» (см. src/plugins/simple-admin.ts)
+plugins.push(simpleAdmin())
 
 export default buildConfig({
   serverURL: siteUrl,
@@ -135,6 +138,7 @@ export default buildConfig({
       },
       beforeDashboard: ['@/components/admin/Dashboard#Dashboard', '@/components/admin/SeoCheck#SeoCheck'],
       afterNavLinks: ['@/components/admin/Dashboard#OpenSiteLink'],
+      actions: ['@/components/admin/SimpleModeToggle#SimpleModeToggle'],
     },
     // Живой предпросмотр: сайт во фрейме рядом с формой, обновляется после автосохранения
     livePreview: {
@@ -150,7 +154,20 @@ export default buildConfig({
       ],
     },
   },
-  i18n: { supportedLanguages: { ru }, fallbackLanguage: 'ru' },
+  i18n: {
+    supportedLanguages: { ru },
+    fallbackLanguage: 'ru',
+    // Стандартные «Создать новый Дата», «Создание нового Услуга» не согласуются по роду — делаем нейтрально
+    translations: {
+      ru: {
+        general: {
+          createNewLabel: 'Добавить: {{label}}',
+          creatingNewLabel: 'Новая запись: {{label}}',
+          untitled: 'Без названия',
+        },
+      },
+    },
+  },
   // Порядок = порядок в меню админки внутри групп «Контент», «Заявки и даты», «Настройки»
   collections: [
     Pages,

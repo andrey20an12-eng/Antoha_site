@@ -219,7 +219,7 @@ export interface Page {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -257,7 +257,7 @@ export interface Page {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -445,7 +445,7 @@ export interface Page {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -578,7 +578,7 @@ export interface Page {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -701,7 +701,7 @@ export interface Page {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -876,7 +876,7 @@ export interface Page {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -998,7 +998,7 @@ export interface Page {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -1129,7 +1129,7 @@ export interface Service {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -1167,7 +1167,7 @@ export interface Service {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -1355,7 +1355,7 @@ export interface Service {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -1488,7 +1488,7 @@ export interface Service {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -1611,7 +1611,7 @@ export interface Service {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -1786,7 +1786,7 @@ export interface Service {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -1908,7 +1908,7 @@ export interface Service {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -2264,11 +2264,16 @@ export interface Package {
   createdAt: string;
 }
 /**
+ * Заявки с сайта, новые сверху. Статус меняйте прямо в списке; нажмите на имя, чтобы открыть заявку и оставить заметку.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "leads".
  */
 export interface Lead {
   id: number;
+  /**
+   * Меняется и прямо в списке заявок.
+   */
   status?: ('new' | 'in_progress' | 'contract' | 'rejected') | null;
   managerNote?: string | null;
   /**
@@ -2290,7 +2295,7 @@ export interface Lead {
   createdAt: string;
 }
 /**
- * Отмечайте занятые и забронированные даты: чипы суббот на сайте обновятся сразу. Неотмеченная дата считается свободной.
+ * Нажмите на день в календаре и выберите «Занята» или «Бронь» — субботы на сайте обновятся сразу. Неотмеченный день считается свободным.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "dates".
@@ -2300,6 +2305,7 @@ export interface CalendarDate {
   date: string;
   status: 'busy' | 'hold' | 'free';
   note?: string | null;
+  title?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2314,6 +2320,10 @@ export interface User {
    * Антону — «Редактор». Технические настройки меняет администратор.
    */
   role: 'admin' | 'editor';
+  /**
+   * Включён — в админке видно только нужное для текстов, фото, дат и заявок. Технические поля (якоря, SEO, аналитика) скрыты, но продолжают работать. Переключается и кнопкой «Простой режим» в шапке админки.
+   */
+  simpleMode?: boolean | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -3574,6 +3584,7 @@ export interface DatesSelect<T extends boolean = true> {
   date?: T;
   status?: T;
   note?: T;
+  title?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -3584,6 +3595,7 @@ export interface DatesSelect<T extends boolean = true> {
 export interface UsersSelect<T extends boolean = true> {
   name?: T;
   role?: T;
+  simpleMode?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -3742,7 +3754,7 @@ export interface Home {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -3780,7 +3792,7 @@ export interface Home {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -3968,7 +3980,7 @@ export interface Home {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -4101,7 +4113,7 @@ export interface Home {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -4224,7 +4236,7 @@ export interface Home {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -4399,7 +4411,7 @@ export interface Home {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -4521,7 +4533,7 @@ export interface Home {
               label?: string | null;
               type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
               /**
-               * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+               * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
                */
               anchor?: string | null;
               doc?:
@@ -4639,7 +4651,7 @@ export interface Header {
           label?: string | null;
           type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
           /**
-           * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+           * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
            */
           anchor?: string | null;
           doc?:
@@ -4677,7 +4689,7 @@ export interface Header {
     label?: string | null;
     type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
     /**
-     * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+     * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
      */
     anchor?: string | null;
     doc?:
@@ -4726,7 +4738,7 @@ export interface Footer {
    */
   copyright?: string | null;
   /**
-   * Для «Связь (из настроек)» без подписи покажется сам контакт, например номер телефона.
+   * Для «Написать или позвонить» без подписи покажется сам контакт, например номер телефона.
    */
   links?:
     | {
@@ -4737,7 +4749,7 @@ export interface Footer {
           label?: string | null;
           type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
           /**
-           * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+           * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
            */
           anchor?: string | null;
           doc?:
@@ -4776,7 +4788,7 @@ export interface Footer {
     label?: string | null;
     type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
     /**
-     * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+     * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
      */
     anchor?: string | null;
     doc?:
@@ -4916,7 +4928,7 @@ export interface Setting {
       label?: string | null;
       type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
       /**
-       * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+       * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
        */
       anchor?: string | null;
       doc?:
@@ -5044,7 +5056,7 @@ export interface Setting {
       label?: string | null;
       type?: ('anchor' | 'doc' | 'route' | 'contact' | 'url') | null;
       /**
-       * Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date
+       * Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. Раздел другой страницы: /korporativ#date.
        */
       anchor?: string | null;
       doc?:
