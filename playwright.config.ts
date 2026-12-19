@@ -6,6 +6,8 @@ import { defineConfig, devices } from '@playwright/test'
  * Браузер: `pnpm exec playwright install chromium` или свой Chrome в CHROME_PATH.
  */
 const baseURL = process.env.E2E_BASE_URL || 'http://localhost:3000'
+// Свой сертификат (scripts/local.sh public): E2E_IGNORE_HTTPS_ERRORS=1
+const ignoreHTTPSErrors = process.env.E2E_IGNORE_HTTPS_ERRORS === '1'
 const launchOptions = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}
 
 export default defineConfig({
@@ -19,6 +21,7 @@ export default defineConfig({
   globalSetup: './e2e/global-setup.ts',
   use: {
     baseURL,
+    ignoreHTTPSErrors,
     locale: 'ru-RU',
     timezoneId: 'Asia/Yekaterinburg',
     trace: 'retain-on-failure',

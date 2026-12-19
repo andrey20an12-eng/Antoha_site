@@ -15,12 +15,12 @@ export function guardBaseUrl(url: string) {
 
 /** REST API Payload с токеном администратора (cookie для API без заголовка Origin не принимается) */
 export async function adminApi(baseURL: string): Promise<APIRequestContext> {
-  const anon = await request.newContext({ baseURL })
+  const anon = await request.newContext({ baseURL, ignoreHTTPSErrors: process.env.E2E_IGNORE_HTTPS_ERRORS === '1' })
   const res = await anon.post('/api/users/login', { data: ADMIN })
   expect(res.ok(), 'вход в API администратора').toBeTruthy()
   const { token } = (await res.json()) as { token: string }
   await anon.dispose()
-  return request.newContext({ baseURL, extraHTTPHeaders: { Authorization: `JWT ${token}` } })
+  return request.newContext({ baseURL, ignoreHTTPSErrors: process.env.E2E_IGNORE_HTTPS_ERRORS === '1', extraHTTPHeaders: { Authorization: `JWT ${token}` } })
 }
 
 export async function loginAdmin(page: Page) {
