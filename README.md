@@ -69,7 +69,7 @@
 
 ## На своём компьютере (без Docker)
 
-Чтобы посмотреть сайт до сервера. Нужны **Node.js 24** (или 22.23.5+) и **PostgreSQL 14+** (лучше 16):
+Чтобы посмотреть сайт до сервера. Нужны **Node.js 24** (или 22.23.5+; с nvm — `nvm install 24 && nvm use`, версия в `.nvmrc`) и **PostgreSQL 14+** (лучше 16):
 - Ubuntu/Debian: `sudo apt install postgresql`, Node.js — с nodejs.org или через `nvm install 24`;
 - macOS: `brew install node@24 postgresql@16 && brew services start postgresql@16`;
 - Windows: через WSL (Ubuntu), команды те же.

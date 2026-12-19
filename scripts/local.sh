@@ -44,7 +44,11 @@ need_node() {
     const ge=(x,y,z)=>a>x||(a===x&&(b>y||(b===y&&c>=z)));
     const ok=(a===22&&ge(22,23,5))||(a===24&&ge(24,22,3))||ge(26,13,1);
     process.exit(ok?0:1)' ||
-    die "Node.js $(node -v) не подходит. Нужен 24.22.3+ (или 22.23.5+). Обновите: https://nodejs.org"
+    die "Node.js $(node -v) не подходит: нужен 24.22.3+ (или 22.23.5+) — в них исправления безопасности.
+  Не задевая другие проекты (через nvm, только для этой папки):
+    nvm install 24 && nvm use        # версия берётся из .nvmrc
+  Нет nvm: https://github.com/nvm-sh/nvm#installing-and-updating
+  Или обновите Node.js 22 до свежего патча 22.x — он совместим с прежними версиями 22."
   ok "Node.js $(node -v)"
   if command -v pnpm >/dev/null; then
     PNPM=(pnpm)
