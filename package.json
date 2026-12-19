@@ -15,7 +15,8 @@
     "generate:importmap": "cross-env NODE_OPTIONS=--no-deprecation payload generate:importmap",
     "lint": "cross-env NODE_OPTIONS=--no-deprecation eslint .",
     "typecheck": "tsc --noEmit",
-    "seed:v4": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed/v4.ts"
+    "seed:v4": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed/v4.ts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@payloadcms/db-postgres": "3.96.0",
@@ -37,7 +38,9 @@
     "sharp": "0.35.4"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/eslintrc": "^3.2.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "22.19.9",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "19.2.14",

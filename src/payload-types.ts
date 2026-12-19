@@ -2071,10 +2071,12 @@ export interface Event {
    */
   slug?: string | null;
   startsAt: string;
+  startsAt_tz: 'Asia/Yekaterinburg';
   /**
    * Необязательно. Нужно Яндексу и Google для карточки события.
    */
   endsAt?: string | null;
+  endsAt_tz: 'Asia/Yekaterinburg';
   eventStatus?: ('scheduled' | 'rescheduled' | 'postponed' | 'cancelled') | null;
   venue?: string | null;
   address?: string | null;
@@ -3370,7 +3372,9 @@ export interface EventsSelect<T extends boolean = true> {
   title?: T;
   slug?: T;
   startsAt?: T;
+  startsAt_tz?: T;
   endsAt?: T;
+  endsAt_tz?: T;
   eventStatus?: T;
   venue?: T;
   address?: T;

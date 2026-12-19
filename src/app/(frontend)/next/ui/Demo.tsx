@@ -29,7 +29,7 @@ export function DemoChips() {
             state={d.state}
             stateLabel={label[d.state]}
             selected={i === sel}
-            ariaLabel={`Суббота, ${d.full}, ${label[d.state]}`}
+            hint={`суббота, ${d.full}`}
             onClick={() => setSel(i)}
           />
         ))}

@@ -222,7 +222,7 @@ export function DateCheckClient({
               state={d.state}
               stateLabel={texts.labels[d.state]}
               selected={i === sel}
-              ariaLabel={`${texts.weekdayLabel}, ${d.full}, ${texts.labels[d.state]}`}
+              hint={`${texts.weekdayLabel}, ${d.full}`}
               onClick={() =>
                 start(() => {
                   setSel(i)
