@@ -1029,8 +1029,12 @@ public_hints() {
   if command -v ip >/dev/null && ! ip -4 -o addr show 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | grep -qx "$PUBLIC_HOST"; then
     local lan
     lan="$(ip -4 -o route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}' || true)"
-    warn "адреса $PUBLIC_HOST нет на этом компьютере (здесь ${lan:-локальный адрес}) — похоже, он за роутером."
-    echo "    На роутере нужен проброс порта: TCP $PUBLIC_PORT → ${lan:-этот компьютер}:$PUBLIC_PORT."
+    warn "адреса $PUBLIC_HOST нет на сетевой карте (здесь ${lan:-локальный адрес}) — сервер за NAT хостинга или за роутером."
+    if [ "$PUBLIC_PORT" = 443 ]; then
+      echo "    Нужно, чтобы TCP 80 и 443 снаружи доходили до ${lan:-этого сервера}. Проверка: ./scripts/local.sh status — если «сертификат: Let's Encrypt», доходят."
+    else
+      echo "    Нужен проброс TCP $PUBLIC_PORT → ${lan:-этот компьютер}:$PUBLIC_PORT (роутер или панель хостинга)."
+    fi
   fi
   if command -v ufw >/dev/null && systemctl is-active --quiet ufw 2>/dev/null; then
     if [ "$PUBLIC_PORT" = 443 ]; then
