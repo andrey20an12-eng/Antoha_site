@@ -55,7 +55,7 @@ export function Hero({ b, ctx }: { b: BlockOf<'hero'>; ctx: BlockCtx }) {
             <MediaImg media={b.image} fill priority sizes="(max-width: 720px) 100vw, 40vw" />
           ) : (
             <Placeholder draft={ctx.draft} inFrame>
-              ч/б фото с этого формата, вертикальное
+              фото с этого формата, вертикальное
             </Placeholder>
           )}
         </div>

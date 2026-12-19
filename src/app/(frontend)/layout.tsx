@@ -52,7 +52,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const hasBar = settings.contactBar?.show !== false
 
   return (
-    <html lang="ru" className={fontVars} style={accentVars(settings.accent)}>
+    <html
+      lang="ru"
+      className={fontVars}
+      style={accentVars(settings.accent)}
+      data-photo={settings.photoStyle === 'bw' ? 'bw' : 'color'}
+    >
       <body className={hasBar ? 'has-contact-bar' : undefined}>
         <a href="#main" className="skip-link">
           К содержанию

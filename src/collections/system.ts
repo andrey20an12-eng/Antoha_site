@@ -85,7 +85,7 @@ export const Media: CollectionConfig = {
   admin: {
     group: GROUP_CONTENT,
     defaultColumns: ['filename', 'alt', 'mimeType', 'filesize'],
-    description: 'Фото (jpg, png, webp) и короткие видео (mp4, webm). Стиль сайта — ч/б, светлый ключ.',
+    description: 'Фото (jpg, png, webp) и короткие видео (mp4, webm). Лучше светлые кадры: дневной свет, светлый фон. Цвет или ч/б — «Настройки сайта → Оформление».',
   },
   access: { read: anyone, create: loggedIn, update: loggedIn, delete: loggedIn },
   hooks: revalidateHooks,
@@ -107,7 +107,7 @@ export const Media: CollectionConfig = {
       maxLength: 160,
       admin: {
         description:
-          'Что на фото или видео, своими словами. Пример: «Антон с микрофоном у свадебного стола, ч/б». Нужно для Яндекса и незрячих посетителей.',
+          'Что на фото или видео, своими словами. Пример: «Антон с микрофоном у свадебного стола». Нужно для Яндекса и незрячих посетителей.',
       },
     },
     {

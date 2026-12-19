@@ -27,26 +27,31 @@ export const focal = (m: Media | null) =>
 
 /**
  * Картинка из медиатеки. AVIF/WebP нужного размера делает next/image, ленивая загрузка по умолчанию.
- * fill — заполнить рамку (.frame), bw — сделать ч/б (стиль v4).
+ * fill — заполнить рамку (.frame).
+ * tone — цвет: 'inherit' — как в «Настройки сайта → Оформление → Фото и видео» (атрибут data-photo у <html>),
+ * 'bw' — всегда ч/б, 'color' — всегда в цвете.
  */
+export type PhotoTone = 'inherit' | 'bw' | 'color'
+const toneClass: Record<PhotoTone, string | undefined> = { inherit: 'bw', bw: 'bw-always', color: undefined }
+
 export function MediaImg({
   media,
   sizes = '100vw',
   priority = false,
   className,
   fill = false,
-  bw = true,
+  tone = 'inherit',
 }: {
   media: unknown
   sizes?: string
   priority?: boolean
   className?: string
   fill?: boolean
-  bw?: boolean
+  tone?: PhotoTone | null
 }) {
   const m = asMedia(media)
   if (!m?.url || isVideo(m)) return null
-  const cls = [bw && 'bw', className].filter(Boolean).join(' ') || undefined
+  const cls = [toneClass[tone ?? 'inherit'] ?? toneClass.inherit, className].filter(Boolean).join(' ') || undefined
   if (fill) {
     return (
       <Image

@@ -83,7 +83,7 @@ export function HeroVideo({ b, ctx }: { b: BlockOf<'heroVideo'>; ctx: BlockCtx }
             <>
               <HallMeter />
               <Placeholder draft={ctx.draft} inFrame>
-                видео 8–12 секунд, ч/б, светлый ключ
+                видео 8–12 секунд, светлый ключ
               </Placeholder>
             </>
           }
@@ -357,7 +357,7 @@ export function Gallery({ b }: { b: BlockOf<'gallery'>; ctx: BlockCtx }) {
                 <MediaImg
                   media={m}
                   fill
-                  bw={b.grayscale !== false}
+                  tone={b.photoStyle}
                   sizes={b.layout === 'feature' && i === 0 ? '(max-width: 720px) 100vw, 66vw' : '(max-width: 720px) 100vw, 33vw'}
                 />
               </div>
