@@ -489,6 +489,10 @@ write_caddyfile() {
   # Перенаправление http → https и проверки Let's Encrypt на порту 80 — только если порт 80 наш
   [ "${PUBLIC_HTTP:-}" = 1 ] || redirects="	# Порт 80 не слушаем: перенаправлений http → https нет
 	auto_https disable_redirects"
+  # Заход по IP идёт без имени сервера (SNI); за NAT у сервера другой адрес на сетевой карте —
+  # подсказываем Caddy, какой сертификат отдавать таким соединениям
+  if is_ip "$PUBLIC_HOST"; then redirects="$redirects
+	default_sni $PUBLIC_HOST"; fi
   cat >"$CADDYFILE" <<EOF
 # Создано scripts/local.sh public — не править вручную, перезапишется
 {
