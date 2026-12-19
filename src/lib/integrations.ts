@@ -116,6 +116,33 @@ async function recentChats(cfg: IntegrationConfig['telegram']) {
 
 /* ───────── Почта ───────── */
 
+/**
+ * Ошибку nodemailer переводим на человеческий: что случилось и что сделать.
+ * Коды: https://nodemailer.com/smtp/#error-codes (ETIMEDOUT, EDNS, ESOCKET, EAUTH, EENVELOPE…)
+ */
+export function smtpHint(e: unknown, cfg: Pick<IntegrationConfig['email'], 'host' | 'port'>) {
+  const err = e as { code?: string; message?: string; responseCode?: number; response?: string }
+  const m = err?.message || String(e)
+  const where = `${cfg.host}:${cfg.port}`
+  const other = cfg.port === 465 ? 587 : 465
+  if (/greeting never received/i.test(m))
+    return `соединение с ${where} есть, но почтовый сервер молчит — проверьте порт: обычно 465 (TLS) или 587 (STARTTLS).`
+  if (err?.code === 'ETIMEDOUT' || /timeout|ETIMEDOUT/i.test(m))
+    return `сервер сайта не смог подключиться к ${where} за 10 секунд. Чаще всего исходящий порт ${cfg.port} закрыт хостингом (попросите поддержку открыть исходящие 465 и 587) или фаерволом; попробуйте порт ${other}. Если не помогает — проверьте адрес сервера почты.`
+  if (err?.code === 'EDNS' || /ENOTFOUND|EAI_AGAIN/i.test(m))
+    return `адрес ${cfg.host} не найден — опечатка в «Сервер SMTP»? Пример: smtp.yandex.ru`
+  if (/ECONNREFUSED/i.test(m))
+    return `${where} отказал в подключении — на этом порту почта не принимается. Попробуйте порт ${other}.`
+  if (/wrong version number|SSL routines|ssl3_get_record|unknown protocol/i.test(m))
+    return `порт и шифрование не совпали: на 465 — сразу TLS, на 587 — STARTTLS. Проверьте, что порт ${cfg.port} верный для ${cfg.host}.`
+  if (/self[- ]signed|certificate|CERT_/i.test(m)) return `сертификат ${cfg.host} не прошёл проверку: ${m}`
+  if (err?.code === 'EAUTH' || err?.responseCode === 535)
+    return 'почтовый сервер не принял логин или пароль. У Яндекса и Mail.ru нужен не обычный пароль, а «пароль приложения» (создаётся в настройках безопасности почты); логин — полный адрес.'
+  if (err?.code === 'EENVELOPE' || err?.responseCode === 553 || err?.responseCode === 550)
+    return `сервер не принял отправителя или получателя: ${(err.response || m).replace(/\.+$/, '')}. Обычно «От кого» должен совпадать с логином.`
+  return m
+}
+
 export async function sendMail(cfg: IntegrationConfig['email'], subject: string, html: string) {
   if (!cfg.host || !cfg.to || !cfg.user || !cfg.pass) throw new Error('Не заполнены сервер, логин, пароль или адрес получателя')
   const { createTransport } = await import('nodemailer')
@@ -204,7 +231,7 @@ export const integrationEndpoints: Endpoint[] = [
         await sendMail(cfg, 'Проверка: заявки с сайта', '<p>Если вы читаете это письмо, заявки с сайта будут дублироваться сюда.</p>')
         return json({ ok: true, message: `Письмо отправлено на ${cfg.to}.` })
       } catch (e) {
-        return json({ ok: false, message: `Не отправилось: ${(e as Error).message}` })
+        return json({ ok: false, message: `Не отправилось: ${smtpHint(e, cfg)}` })
       }
     },
   },
