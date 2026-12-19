@@ -17,13 +17,8 @@ const created: { collection: string; id: number }[] = []
 
 let api: APIRequestContext
 let snapshot: Record<string, unknown>
-
-/** Ближайшая суббота после сегодняшнего дня (по UTC) */
-const nextSaturday = () => {
-  const d = new Date()
-  d.setUTCDate(d.getUTCDate() + ((6 - d.getUTCDay() + 7) % 7 || 7))
-  return d
-}
+// Отметки дат, которые тест снял на время, — вернуть в afterAll
+const restoreDates: { date: string; status: string; note?: string }[] = []
 
 async function task(page: Page, name: string, run: (step: (desc: string, fn: () => Promise<unknown>) => Promise<void>) => Promise<string>) {
   const steps: string[] = []
@@ -67,6 +62,7 @@ test.describe.serial('Тест «без программиста»: 10 прав�
   test.afterAll(async () => {
     const s = snapshot as Record<string, Record<string, unknown>>
     for (const c of created.reverse()) await api.delete(`/api/${c.collection}/${c.id}`)
+    for (const d of restoreDates) await api.post('/api/dates', { data: { date: d.date, status: d.status, note: d.note ?? null } })
     // На случай падения посреди теста: черновики создаются автосохранением ещё до «Сохранить»
     for (const [collection, where] of [
       ['events', 'where[title][like]=Тестовый'],
@@ -126,26 +122,37 @@ test.describe.serial('Тест «без программиста»: 10 прав�
   })
 
   test('3. Отметить занятую субботу', async ({ page }) => {
-    const sat = nextSaturday()
-    const day = sat.getUTCDate()
+    // Суббота по челябинскому времени — как чипы на сайте и календарь в админке
+    const local = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Yekaterinburg' }))
+    const sat = new Date(local.getFullYear(), local.getMonth(), local.getDate() + ((6 - local.getDay() + 7) % 7 || 7), 12)
+    const day = sat.getDate()
+    const key = `${sat.getFullYear()}-${String(sat.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+    const sameDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Yekaterinburg' }) === key
+    const marks = async () =>
+      ((await (await api.get('/api/dates?limit=200&depth=0')).json()).docs as { id: number; date: string; status: string; note?: string }[]).filter(
+        (d) => sameDay(d.date),
+      )
+    // Если суббота уже отмечена — снимаем отметку на время теста и возвращаем в конце
+    const before = await marks()
+    for (const d of before) await api.delete(`/api/dates/${d.id}`)
+
     await task(page, 'Отметить занятую субботу', async (step) => {
-      await step('Заявки и даты → «Календарь занятости» → «Создать»', () => page.goto('/admin/collections/dates/create'))
-      await step(`Дата: ${day} число в календаре`, async () => {
-        await page.locator('#field-date .react-datepicker__input-container input').click()
-        await page
-          .locator(`.react-datepicker__day--${String(day).padStart(3, '0')}:not(.react-datepicker__day--outside-month)`)
-          .first()
-          .click()
+      await step('«Что сделать?» → «Занятые даты» (календарь)', () => page.goto('/admin/collections/dates'))
+      if (sat.getMonth() !== local.getMonth()) await step('Следующий месяц: «→»', () => page.getByRole('button', { name: 'Следующий месяц' }).click())
+      await step(`Нажать на субботу ${day}`, () => page.getByRole('gridcell', { name: new RegExp(`^суббота, ${day} `) }).click())
+      await step('«Занята» (сохраняется сразу)', async () => {
+        const radio = page.getByRole('radiogroup', { name: 'Статус дня' }).getByRole('radio', { name: 'Занята' })
+        await radio.click()
+        await expect(radio).toHaveAttribute('aria-checked', 'true')
       })
-      await step('Статус: «Занята»', () => choose(page.locator('#field-status'), /занят/i))
-      await step('«Сохранить»', () => save(page))
-      await page.waitForURL(/\/dates\/\d+/)
-      rememberCreated(page, 'dates')
+      await expect.poll(async () => (await marks()).map((d) => d.status)).toEqual(['busy'])
+      for (const d of await marks()) created.push({ collection: 'dates', id: d.id })
       await openFresh(page, '/')
       const chip = page.locator('.chip').filter({ hasText: new RegExp(`^${day}\\s`) }).first()
       await expect(chip).toHaveAttribute('data-state', 'busy')
       return `чип ${day} числа на главной — «занята»`
     })
+    restoreDates.push(...before)
   })
 
   test('4. Поменять цену пакета', async ({ page }) => {

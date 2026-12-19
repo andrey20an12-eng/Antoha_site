@@ -5,6 +5,7 @@ import * as migration_20261216_140041_v4_integrations from './20261216_140041_v4
 import * as migration_20261216_162659_v4_seo from './20261216_162659_v4_seo';
 import * as migration_20261219_115547_v4_qa from './20261219_115547_v4_qa';
 import * as migration_20261219_181321_v4_photo_color from './20261219_181321_v4_photo_color';
+import * as migration_20261219_190425_v4_simple_admin from './20261219_190425_v4_simple_admin';
 
 export const migrations = [
   {
@@ -40,6 +41,11 @@ export const migrations = [
   {
     up: migration_20261219_181321_v4_photo_color.up,
     down: migration_20261219_181321_v4_photo_color.down,
-    name: '20261219_181321_v4_photo_color'
+    name: '20261219_181321_v4_photo_color',
+  },
+  {
+    up: migration_20261219_190425_v4_simple_admin.up,
+    down: migration_20261219_190425_v4_simple_admin.down,
+    name: '20261219_190425_v4_simple_admin'
   },
 ];

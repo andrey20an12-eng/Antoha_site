@@ -1,4 +1,5 @@
 import type { Payload, ServerProps } from 'payload'
+import { isSimple } from '@/lib/simple-mode'
 
 /**
  * Карточка «Проверка SEO» на стартовой панели: что поправить, чтобы страницы нормально выглядели в Яндексе.
@@ -105,7 +106,9 @@ const mono: React.CSSProperties = {
   color: 'var(--theme-elevation-500)',
 }
 
-export async function SeoCheck({ payload }: ServerProps) {
+export async function SeoCheck({ payload, user }: ServerProps) {
+  // В «Простом режиме» проверка SEO не показывается: это работа администратора
+  if (isSimple(user)) return null
   const admin = payload.config.routes.admin
   const { rows, settings } = await collectRows(payload, admin)
   const issues = audit(rows, settings, admin)

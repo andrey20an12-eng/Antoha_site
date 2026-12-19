@@ -1,4 +1,5 @@
 import type { Field, GroupField, TextField, TextareaField } from 'payload'
+import { fullModeOnly } from '../lib/simple-mode'
 
 /**
  * Общие поля админки. Подписи и подсказки — для человека без технического опыта:
@@ -78,6 +79,8 @@ export const blockSettings: Field = {
       admin: {
         width: '60%',
         description: 'Необязательно. Латиницей, без #, например «date». Тогда на блок можно сослаться из меню или кнопки.',
+        // Техническое поле: в «Простом режиме» скрыто, значение сохраняется
+        condition: fullModeOnly,
       },
       validate: (v: unknown) =>
         !v || (typeof v === 'string' && anchorPattern.test(v)) || 'Только строчные латинские буквы, цифры и дефис',
@@ -113,7 +116,7 @@ type LinkOpts = {
 
 /**
  * Ссылка, которую понимает человек без технического опыта:
- * «Страница сайта», «Раздел сайта», «Блок на странице», «Связь» (адрес из настроек) или «Внешняя ссылка».
+ * «К разделу этой страницы», «На страницу сайта», «Главная, афиша, блог», «Написать или позвонить» (адрес из настроек) или «На другой сайт».
  */
 export const link = ({
   name = 'link',
@@ -137,22 +140,24 @@ export const link = ({
       type: 'radio',
       defaultValue: 'anchor',
       options: [
-        { label: 'Блок на странице', value: 'anchor' },
-        { label: 'Страница сайта', value: 'doc' },
-        { label: 'Раздел сайта', value: 'route' },
-        { label: 'Связь (из настроек)', value: 'contact' },
-        { label: 'Внешняя ссылка', value: 'url' },
+        { label: 'К разделу этой страницы', value: 'anchor' },
+        { label: 'На страницу сайта', value: 'doc' },
+        { label: 'Главная, афиша, блог', value: 'route' },
+        { label: 'Написать или позвонить', value: 'contact' },
+        { label: 'На другой сайт', value: 'url' },
       ],
       admin: { layout: 'horizontal' },
     },
     {
       name: 'anchor',
-      label: 'Якорь блока',
+      label: 'Раздел',
       type: 'text',
       admin: {
         condition: (_, s) => s?.type === 'anchor',
         placeholder: 'date',
-        description: 'Якорь, указанный у блока (без #). Чтобы вести на блок другой страницы: /korporativ#date',
+        description:
+          'Короткое имя раздела: date — форма заявки и свободные даты, formats — список форматов, video — шоурил. ' +
+          'Раздел другой страницы: /korporativ#date.',
       },
     },
     {

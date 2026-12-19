@@ -61,6 +61,7 @@ export const HeroVideoBlock = define({
               name: 'rotatingWords',
               label: 'Сменяющиеся слова',
               type: 'array',
+              labels: { singular: 'слово', plural: 'Сменяющиеся слова' },
               maxRows: 8,
               admin: {
                 description: 'Меняются по кругу каждые 2,4 секунды. Пример: свадьбу, корпоратив, юбилей, выпускной.',
@@ -70,7 +71,7 @@ export const HeroVideoBlock = define({
               fields: [text('word', { label: 'Слово', max: 16, required: true, example: 'свадьбу' })],
             },
             text('title', {
-              label: 'Главный заголовок (H1)',
+              label: 'Главный заголовок — самый крупный текст',
               max: 28,
               required: true,
               example: 'Чувствую зал',
@@ -278,6 +279,7 @@ export const ProcessBlock = define({
       name: 'steps',
       label: 'Шаги',
       type: 'array',
+      labels: { singular: 'шаг', plural: 'Шаги' },
       minRows: 1,
       maxRows: 7,
       admin: { components: { RowLabel: ROW_LABEL }, initCollapsed: true },
@@ -465,6 +467,7 @@ export const GalleryBlock = define({
       name: 'images',
       label: 'Фото',
       type: 'array',
+      labels: { singular: 'фото', plural: 'Фото' },
       minRows: 1,
       maxRows: 24,
       admin: { components: { RowLabel: ROW_LABEL }, initCollapsed: true },
@@ -483,7 +486,7 @@ export const HeroBlock = define({
   labels: L('Первый экран с фото', 'Первые экраны с фото'),
   fields: [
     text('eyebrow', { label: 'Надзаголовок', max: 70, example: 'Ведущий на свадьбу · Челябинск' }),
-    text('heading', { label: 'Заголовок (H1)', max: 40, required: true, example: 'Свадьба без тамады из 2005-го' }),
+    text('heading', { label: 'Главный заголовок — самый крупный текст', max: 40, required: true, example: 'Свадьба без тамады из 2005-го' }),
     textarea('subheading', { label: 'Подзаголовок', max: 160 }),
     imageField('image', 'Фото', 'Ч/б, светлый ключ.'),
     link({ name: 'primary', label: 'Кнопка', labelMax: 32, labelExample: 'Проверить свободную дату' }),
@@ -500,6 +503,7 @@ export const PainsBlock = define({
       name: 'items',
       label: 'Пункты',
       type: 'array',
+      labels: { singular: 'пункт', plural: 'Пункты' },
       maxRows: 8,
       admin: { components: { RowLabel: ROW_LABEL }, initCollapsed: true },
       fields: [

@@ -29,9 +29,12 @@ import { MetaTitleComponent as MetaTitleComponent_a8a977ebc872c5d5ea7ee689724c08
 import { MetaDescriptionComponent as MetaDescriptionComponent_a8a977ebc872c5d5ea7ee689724c0860 } from '@payloadcms/plugin-seo/client'
 import { MetaImageComponent as MetaImageComponent_a8a977ebc872c5d5ea7ee689724c0860 } from '@payloadcms/plugin-seo/client'
 import { PreviewComponent as PreviewComponent_a8a977ebc872c5d5ea7ee689724c0860 } from '@payloadcms/plugin-seo/client'
+import { LeadStatusCell as LeadStatusCell_f1976f1ffbd24e607843ca525a83a4cd } from '@/components/admin/LeadStatusCell'
+import { DatesCalendar as DatesCalendar_ac40aa49342c36ba505d47afcd1744ce } from '@/components/admin/DatesCalendar'
 import { IntegrationCheck as IntegrationCheck_c7814d34d6e94572f6b6dc87f208ed20 } from '@/components/admin/IntegrationCheck'
 import { AdminIcon as AdminIcon_066c562e10ad4e70ff0de1a39f9b91f6 } from '@/components/admin/Brand'
 import { AdminLogo as AdminLogo_066c562e10ad4e70ff0de1a39f9b91f6 } from '@/components/admin/Brand'
+import { SimpleModeToggle as SimpleModeToggle_551e0d48b0e3e226448b8768bca8ca99 } from '@/components/admin/SimpleModeToggle'
 import { OpenSiteLink as OpenSiteLink_0e7b23c75ea046975e1784ba01f82886 } from '@/components/admin/Dashboard'
 import { Dashboard as Dashboard_0e7b23c75ea046975e1784ba01f82886 } from '@/components/admin/Dashboard'
 import { SeoCheck as SeoCheck_5de2e99ebbbd9ebd145dbbd185dc9d0a } from '@/components/admin/SeoCheck'
@@ -71,9 +74,12 @@ export const importMap = {
   "@payloadcms/plugin-seo/client#MetaDescriptionComponent": MetaDescriptionComponent_a8a977ebc872c5d5ea7ee689724c0860,
   "@payloadcms/plugin-seo/client#MetaImageComponent": MetaImageComponent_a8a977ebc872c5d5ea7ee689724c0860,
   "@payloadcms/plugin-seo/client#PreviewComponent": PreviewComponent_a8a977ebc872c5d5ea7ee689724c0860,
+  "@/components/admin/LeadStatusCell#LeadStatusCell": LeadStatusCell_f1976f1ffbd24e607843ca525a83a4cd,
+  "@/components/admin/DatesCalendar#DatesCalendar": DatesCalendar_ac40aa49342c36ba505d47afcd1744ce,
   "@/components/admin/IntegrationCheck#IntegrationCheck": IntegrationCheck_c7814d34d6e94572f6b6dc87f208ed20,
   "@/components/admin/Brand#AdminIcon": AdminIcon_066c562e10ad4e70ff0de1a39f9b91f6,
   "@/components/admin/Brand#AdminLogo": AdminLogo_066c562e10ad4e70ff0de1a39f9b91f6,
+  "@/components/admin/SimpleModeToggle#SimpleModeToggle": SimpleModeToggle_551e0d48b0e3e226448b8768bca8ca99,
   "@/components/admin/Dashboard#OpenSiteLink": OpenSiteLink_0e7b23c75ea046975e1784ba01f82886,
   "@/components/admin/Dashboard#Dashboard": Dashboard_0e7b23c75ea046975e1784ba01f82886,
   "@/components/admin/SeoCheck#SeoCheck": SeoCheck_5de2e99ebbbd9ebd145dbbd185dc9d0a,

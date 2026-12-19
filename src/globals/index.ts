@@ -1,5 +1,6 @@
 import { randomBytes } from 'crypto'
 import type { Field, GlobalConfig } from 'payload'
+import { fullModeOnly } from '../lib/simple-mode'
 
 import { anyone, isAdminField, loggedIn, publishedOrLoggedIn } from '../access'
 import { allBlocks } from '../blocks'
@@ -49,6 +50,7 @@ export const Header: GlobalConfig = {
       name: 'nav',
       label: 'Пункты меню',
       type: 'array',
+      labels: { singular: 'пункт меню', plural: 'Пункты меню' },
       maxRows: 6,
       admin: {
         components: { RowLabel: ROW_LABEL },
@@ -97,11 +99,12 @@ export const Footer: GlobalConfig = {
       name: 'links',
       label: 'Ссылки связи',
       type: 'array',
+      labels: { singular: 'ссылку', plural: 'Ссылки связи' },
       maxRows: 8,
       admin: {
         components: { RowLabel: ROW_LABEL },
         initCollapsed: true,
-        description: 'Для «Связь (из настроек)» без подписи покажется сам контакт, например номер телефона.',
+        description: 'Для «Написать или позвонить» без подписи покажется сам контакт, например номер телефона.',
       },
       fields: [link({ labelMax: 24, labelExample: 'Канал @leshkoA' })],
     },
@@ -218,6 +221,7 @@ export const Settings: GlobalConfig = {
                   name: 'eventTypes',
                   label: 'Варианты «Что празднуем»',
                   type: 'array',
+                  labels: { singular: 'вариант', plural: 'Варианты «Что празднуем»' },
                   admin: {
                     components: { RowLabel: ROW_LABEL },
                     initCollapsed: true,
@@ -332,7 +336,7 @@ export const Settings: GlobalConfig = {
           ],
         },
         {
-          label: 'Разделы',
+          label: 'Тексты разделов',
           description: 'Тексты страниц, которые собираются автоматически: афиша, блог, политика.',
           fields: [
             {
@@ -341,7 +345,7 @@ export const Settings: GlobalConfig = {
               type: 'group',
               fields: [
                 text('label', { label: 'Подпись секции', max: 40, example: '(05) Афиша' }),
-                text('title', { label: 'Заголовок (H1)', max: 30, example: 'Афиша' }),
+                text('title', { label: 'Главный заголовок страницы', max: 30, example: 'Афиша' }),
                 textarea('intro', {
                   label: 'Вступление',
                   max: 200,
@@ -372,7 +376,7 @@ export const Settings: GlobalConfig = {
               type: 'group',
               fields: [
                 text('label', { label: 'Подпись секции', max: 40, example: '(06) Блог' }),
-                text('title', { label: 'Заголовок (H1)', max: 30, example: 'Блог' }),
+                text('title', { label: 'Главный заголовок страницы', max: 30, example: 'Блог' }),
                 textarea('intro', { label: 'Вступление', max: 200 }),
                 text('emptyText', { label: 'Если статей нет', max: 120, example: 'Статьи скоро появятся.' }),
                 text('metaTitle', {
@@ -393,7 +397,7 @@ export const Settings: GlobalConfig = {
               name: 'privacyPage',
               label: 'Политика (/privacy)',
               type: 'group',
-              fields: [text('title', { label: 'Заголовок (H1)', max: 60, example: 'Политика обработки персональных данных' })],
+              fields: [text('title', { label: 'Главный заголовок страницы', max: 60, example: 'Политика обработки персональных данных' })],
             },
           ],
         },
@@ -414,6 +418,7 @@ export const Settings: GlobalConfig = {
         },
         {
           label: 'Сайт и SEO',
+          admin: { condition: fullModeOnly },
           description:
             'Как сайт выглядит в Яндексе, Google и в ссылках в мессенджерах. Заголовок и описание конкретной страницы — во вкладке SEO у самой страницы.',
           fields: [
@@ -571,6 +576,7 @@ export const Settings: GlobalConfig = {
         },
         {
           label: 'Аналитика',
+          admin: { condition: fullModeOnly },
           description: 'Меняет только администратор.',
           fields: [
             adminOnly({ name: 'metrikaId', label: 'Номер счётчика Яндекс Метрики', type: 'text' }),
@@ -703,6 +709,7 @@ export const Home: GlobalConfig = {
               name: 'codeWords',
               label: 'Слова',
               type: 'array',
+              labels: { singular: 'слово', plural: 'Слова' },
               admin: { components: { RowLabel: ROW_LABEL }, initCollapsed: true },
               fields: [
                 text('word', { label: 'Слово (заглавными)', max: 16, required: true, example: 'НАДО' }),

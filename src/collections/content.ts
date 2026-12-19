@@ -463,11 +463,12 @@ export const CalendarDates: CollectionConfig = {
   typescript: { interface: 'CalendarDate' },
   labels: { singular: 'Дата', plural: 'Календарь занятости' },
   admin: {
-    useAsTitle: 'date',
+    useAsTitle: 'title',
     defaultColumns: ['date', 'status', 'note'],
     group: GROUP_LEADS,
     description:
-      'Отмечайте занятые и забронированные даты: чипы суббот на сайте обновятся сразу. Неотмеченная дата считается свободной.',
+      'Нажмите на день в календаре и выберите «Занята» или «Бронь» — субботы на сайте обновятся сразу. Неотмеченный день считается свободным.',
+    components: { beforeListTable: ['@/components/admin/DatesCalendar#DatesCalendar'] },
   },
   // Публично не читается: посетитель получает только статус через форму на сайте
   access: { read: loggedIn, create: loggedIn, update: loggedIn, delete: loggedIn },
@@ -495,6 +496,28 @@ export const CalendarDates: CollectionConfig = {
       ],
     },
     { name: 'note', label: 'Заметка (видите только вы)', type: 'text' },
+    {
+      // Название записи в админке: «суббота, 26 декабря 2026 — занята» (вместо «[Без названия]»)
+      name: 'title',
+      type: 'text',
+      admin: { hidden: true },
+      hooks: {
+        beforeChange: [
+          ({ siblingData }) => {
+            if (!siblingData?.date) return undefined
+            const day = new Date(siblingData.date).toLocaleDateString('ru-RU', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+              timeZone: 'Asia/Yekaterinburg',
+            })
+            const st = { busy: 'занята', hold: 'бронь', free: 'свободна' }[siblingData.status as string] ?? ''
+            return st ? `${day} — ${st}` : day
+          },
+        ],
+      },
+    },
   ],
 }
 
@@ -503,8 +526,9 @@ export const Leads: CollectionConfig = {
   labels: { singular: 'Заявка', plural: 'Заявки' },
   admin: {
     useAsTitle: 'name',
-    defaultColumns: ['name', 'eventType', 'date', 'contact', 'status', 'createdAt'],
+    defaultColumns: ['name', 'status', 'contact', 'eventType', 'date', 'createdAt'],
     group: GROUP_LEADS,
+    description: 'Заявки с сайта, новые сверху. Статус меняйте прямо в списке; нажмите на имя, чтобы открыть заявку и оставить заметку.',
   },
   access: {
     create: () => false, // только через форму на сайте (серверный код)
@@ -536,7 +560,11 @@ export const Leads: CollectionConfig = {
         { label: 'Договор', value: 'contract' },
         { label: 'Отказ', value: 'rejected' },
       ],
-      admin: { position: 'sidebar' },
+      admin: {
+        position: 'sidebar',
+        description: 'Меняется и прямо в списке заявок.',
+        components: { Cell: '@/components/admin/LeadStatusCell#LeadStatusCell' },
+      },
     },
     { name: 'managerNote', label: 'Заметка', type: 'textarea', admin: { position: 'sidebar' } },
     {
