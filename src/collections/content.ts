@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { anyone, isAdmin, loggedIn, publishedOrLoggedIn } from '../access'
+import { anyone, isAdmin, loggedIn, publicClientsOrLoggedIn, publishedOrLoggedIn, verifiedReviewsOrLoggedIn } from '../access'
 import { allBlocks } from '../blocks'
 import { imageField, text } from '../fields/common'
 import { eventTypeOptions } from '../fields/options'
@@ -313,7 +313,7 @@ export const Reviews: CollectionConfig = {
     group: GROUP_CONTENT,
     description: 'Только реальные отзывы с подтверждённым источником. Выдуманные не публикуем.',
   },
-  access: plainAccess,
+  access: { ...plainAccess, read: verifiedReviewsOrLoggedIn },
   hooks: {
     ...revalidateHooks,
     // Непроверенный отзыв не может быть ни опубликованным, ни главным
@@ -402,7 +402,7 @@ export const Clients: CollectionConfig = {
   slug: 'clients',
   labels: { singular: 'Клиент / кейс', plural: 'Клиенты и кейсы' },
   admin: { useAsTitle: 'name', defaultColumns: ['name', 'publicAllowed', 'showInMarquee', 'order'], group: GROUP_CONTENT },
-  access: plainAccess,
+  access: { ...plainAccess, read: publicClientsOrLoggedIn },
   hooks: revalidateHooks,
   defaultSort: 'order',
   fields: [

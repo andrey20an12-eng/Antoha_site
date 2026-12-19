@@ -1,4 +1,4 @@
-import type { Access, FieldAccess } from 'payload'
+import type { Access, FieldAccess, Where } from 'payload'
 
 type Role = 'admin' | 'editor'
 type WithRole = { role?: Role | null } | null | undefined
@@ -12,4 +12,17 @@ export const isAdminField: FieldAccess = ({ req }) => (req.user as WithRole)?.ro
 export const publishedOrLoggedIn: Access = ({ req }) => {
   if (req.user) return true
   return { _status: { equals: 'published' } }
+}
+
+/** Отзывы: посетители видят только реальные и разрешённые к показу */
+export const verifiedReviewsOrLoggedIn: Access = ({ req }) => {
+  if (req.user) return true
+  const where: Where = { and: [{ verified: { equals: true } }, { published: { equals: true } }] }
+  return where
+}
+
+/** Клиенты: посетители видят только тех, кто разрешил упоминание */
+export const publicClientsOrLoggedIn: Access = ({ req }) => {
+  if (req.user) return true
+  return { publicAllowed: { equals: true } }
 }

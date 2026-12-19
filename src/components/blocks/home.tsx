@@ -22,8 +22,9 @@ import { dateTime, dayFull, dayKey, dayShort, monthYear, nextWeekdays } from '@/
 import { resolveLink } from '@/lib/links'
 import type { Client, Event, Media, Review, Service } from '@/payload-types'
 
-import { CursorPhotos, DateCheckClient, HeroMedia, RotatingWord, ShowreelPlayer, type DateItem } from './client'
+import { CursorPhotos, DateCheckClient, HallMeter, HeroMedia, RotatingWord, ShowreelPlayer, type DateItem } from './client'
 import type { BlockCtx, BlockOf } from './types'
+import { caps } from '@/lib/caps'
 
 const obj = <T,>(v: unknown): T | null => (v && typeof v === 'object' ? (v as T) : null)
 const src = (m: unknown) => {
@@ -56,7 +57,7 @@ export function HeroVideo({ b, ctx }: { b: BlockOf<'heroVideo'>; ctx: BlockCtx }
             {b.eyebrowMobile && <span className="only-m css-text" data-text={b.eyebrowMobile} />}
           </span>
         )}
-        <span className="t-hero">{b.title}</span>
+        <span className="t-hero">{caps(b.title)}</span>
       </H>
       <div className="hero-v__row rise rise--2">
         <div className="hero-v__text">
@@ -78,7 +79,14 @@ export function HeroVideo({ b, ctx }: { b: BlockOf<'heroVideo'>; ctx: BlockCtx }
           showSound={b.showSound !== false}
           offText={b.soundOffText}
           onText={b.soundOnText}
-          empty={<Placeholder draft={ctx.draft} inFrame>видео 8–12 секунд, ч/б, светлый ключ</Placeholder>}
+          empty={
+            <>
+              <HallMeter />
+              <Placeholder draft={ctx.draft} inFrame>
+                видео 8–12 секунд, ч/б, светлый ключ
+              </Placeholder>
+            </>
+          }
         />
       </div>
     </section>
@@ -231,7 +239,7 @@ export function Process({ b, ctx }: { b: BlockOf<'process'>; ctx: BlockCtx }) {
   return (
     <section id={b.anchor || undefined} className="pad section">
       {b.label && <Mono>{b.label}</Mono>}
-      {b.heading && <h2 className="t-format reveal" style={{ margin: '20px 0 8px' }}>{b.heading}</h2>}
+      {b.heading && <h2 className="t-format reveal" style={{ margin: '20px 0 8px' }}>{caps(b.heading)}</h2>}
       <ol className="steps" style={{ marginTop: 28 }}>
         {steps.map((st, i) => (
           <li key={st.id ?? i} className={`steps__item${b.highlightLast !== false && i === steps.length - 1 ? ' steps__item--accent' : ''}`}>
@@ -281,7 +289,7 @@ export async function DateCheck({ b, ctx }: { b: BlockOf<'dateCheck'>; ctx: Bloc
             <span key={i}>
               {i > 0 && <br className="only-d" />}
               {i > 0 && <span className="only-m"> </span>}
-              {l}
+              {caps(l)}
             </span>
           ))}
         </h2>
@@ -339,7 +347,7 @@ export function Gallery({ b }: { b: BlockOf<'gallery'>; ctx: BlockCtx }) {
   return (
     <section id={b.anchor || undefined} className="pad section">
       <SectionHead label={b.label} />
-      {b.heading && <h2 className="t-format reveal" style={{ marginBottom: 32 }}>{b.heading}</h2>}
+      {b.heading && <h2 className="t-format reveal" style={{ marginBottom: 32 }}>{caps(b.heading)}</h2>}
       <div className={`gallery gallery--${b.layout ?? 'grid'}`}>
         {imgs.map((x, i) => {
           const m = asMedia(x.image) as Media

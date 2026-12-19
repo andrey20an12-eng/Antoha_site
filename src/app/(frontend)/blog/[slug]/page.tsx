@@ -9,6 +9,7 @@ import { dateLong } from '@/lib/dates'
 import { getPost, getPosts, getSettings } from '@/lib/cms'
 import { baseNodes, breadcrumbNode, graph, postNode } from '@/lib/schema'
 import { buildMetadata } from '@/lib/seo'
+import { caps } from '@/lib/caps'
 
 export const revalidate = 3600
 export const dynamicParams = true
@@ -52,7 +53,7 @@ export default async function PostPage({ params }: Props) {
       <header className="page-head pad">
         <Mono>{dateLong(post.publishedAt || post.createdAt)}</Mono>
         <h1 className="t-display rise" style={{ fontSize: 'clamp(40px, 6vw, 96px)' }}>
-          {post.title}
+          {caps(post.title)}
         </h1>
         {post.excerpt && <p className="t-lead rise rise--2">{post.excerpt}</p>}
       </header>

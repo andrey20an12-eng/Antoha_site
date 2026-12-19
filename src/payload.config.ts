@@ -35,6 +35,15 @@ const siteUrl = (env.SITE_URL || 'http://localhost:3000').replace(/\/$/, '')
 // Во время `next build` миграции не гоняем: их применяет запущенный сервер при старте
 const isBuild = env.NEXT_PHASE === 'phase-production-build'
 
+/** Ключ шифрования сессий и паролей интеграций: в продакшене — обязателен и не короче 32 символов */
+function payloadSecret() {
+  const s = env.PAYLOAD_SECRET || ''
+  if (env.NODE_ENV === 'production' && !isBuild && s.length < 32) {
+    throw new Error('PAYLOAD_SECRET не задан или короче 32 символов. Сгенерируйте: openssl rand -hex 32')
+  }
+  return s
+}
+
 const plugins: Plugin[] = [
   seoPlugin({
     collections: ['pages', 'services', 'events', 'posts'],
@@ -159,14 +168,17 @@ export default buildConfig({
   ],
   globals: [Home, Header, Footer, Settings, Integrations],
   // Видео первого экрана и шоурил: до 100 МБ на файл (длинные ролики лучше ссылкой на VK Видео / Rutube)
-  upload: { limits: { fileSize: 100 * 1024 * 1024 } },
+  // Как в Caddy (request_body 60MB): видео первого экрана — до 8 МБ, шоурил — ссылкой на VK Видео или Rutube
+  upload: { limits: { fileSize: 60 * 1024 * 1024 } },
   // Отложенная публикация (кнопка «Запланировать» у черновика) — задачи выполняет сам сервер раз в минуту
   jobs: {
     autoRun: [{ cron: '* * * * *', queue: 'default', limit: 20 }],
     shouldAutoRun: () => !isBuild,
   },
   editor: lexicalEditor(),
-  secret: env.PAYLOAD_SECRET || '',
+  secret: payloadSecret(),
+  // GraphQL сайтом не используется — выключен, меньше открытых точек входа
+  graphQL: { disable: true },
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   db: postgresAdapter({
     pool: { connectionString: env.DATABASE_URL || '' },

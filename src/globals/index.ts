@@ -1,7 +1,7 @@
 import { randomBytes } from 'crypto'
 import type { Field, GlobalConfig } from 'payload'
 
-import { anyone, isAdminField, loggedIn } from '../access'
+import { anyone, isAdminField, loggedIn, publishedOrLoggedIn } from '../access'
 import { allBlocks } from '../blocks'
 import { contactKinds, imageField, link, ROW_LABEL, text, textarea } from '../fields/common'
 import { eventTypeOptions } from '../fields/options'
@@ -659,7 +659,8 @@ export const Home: GlobalConfig = {
     group: GROUP_CONTENT,
     description: 'Главная собирается из блоков: добавляйте, скрывайте и перетаскивайте.',
   },
-  access: { read: anyone, update: loggedIn },
+  // Черновик главной видят только вошедшие в админку
+  access: { read: publishedOrLoggedIn, update: loggedIn },
   versions: { drafts: { autosave: { interval: 1500 }, schedulePublish: true }, max: 30 },
   hooks: { afterChange: [revalidateGlobal, pingHomeAfterPublish] },
   fields: [

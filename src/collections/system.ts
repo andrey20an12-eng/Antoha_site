@@ -17,7 +17,17 @@ export const Users: CollectionConfig = {
     // Редактор не управляет учётками: раздел ему не виден
     hidden: ({ user }) => roleOf(user) !== 'admin',
   },
-  auth: { maxLoginAttempts: 7, lockTime: 15 * 60 * 1000 },
+  auth: {
+    // 5 неверных паролей — вход блокируется на 15 минут (подбор пароля)
+    maxLoginAttempts: 5,
+    lockTime: 15 * 60 * 1000,
+    // Сессия живёт 8 часов, cookie недоступна скриптам страницы и не уходит на чужие сайты
+    tokenExpiration: 8 * 60 * 60,
+    cookies: {
+      sameSite: 'Lax',
+      secure: (process.env.SITE_URL || '').startsWith('https://'),
+    },
+  },
   access: {
     // Администратор видит всех, редактор — только себя
     read: ({ req }) => (roleOf(req.user) === 'admin' ? true : req.user ? { id: { equals: req.user.id } } : false),
@@ -81,7 +91,8 @@ export const Media: CollectionConfig = {
   hooks: revalidateHooks,
   upload: {
     staticDir: process.env.MEDIA_DIR || 'media',
-    mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/svg+xml', 'video/mp4', 'video/webm', 'application/pdf'],
+    // Без SVG: в SVG можно спрятать скрипт. Логотипы клиентов — PNG или WebP
+    mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'video/mp4', 'video/webm', 'application/pdf'],
     focalPoint: true,
     crop: true,
     imageSizes: sizes,

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useTransition, type CSSProperties, type ReactNode } from 'react'
 
 import { LeadForm, type FormConfig } from '@/components/LeadForm'
 import { goal } from '@/components/Metrika'
@@ -248,6 +248,73 @@ export function DateCheckClient({
           />
         </div>
       )}
+    </div>
+  )
+}
+
+/* ───────── «Шкала зала»: пока нет видео первого экрана ───────── */
+
+const METER_BARS = 36
+/** Высоты столбиков: спокойная «волна голосов» — одинаковая на сервере и в браузере */
+const meterHeights = Array.from({ length: METER_BARS }, (_, i) => {
+  const wave = Math.abs(Math.sin(i * 0.42)) * 0.55 + Math.abs(Math.sin(i * 1.7 + 1)) * 0.25
+  return Math.round((0.18 + wave) * 100) / 100
+})
+
+/**
+ * Пока Антон не загрузил видео, в рамке первого экрана — живая шкала: столбики «дышат»,
+ * а рядом с курсором поднимаются, как зал, который ведущий «чувствует». Самый высокий столбик — акцентом.
+ * Никаких фото-заглушек и выдуманных цифр. При «уменьшить движение» шкала неподвижна.
+ */
+export function HallMeter() {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const bars = Array.from(el.querySelectorAll<HTMLElement>('.meter__bar'))
+    let target = -1
+    let raf = 0
+    const apply = () => {
+      raf = 0
+      let peak = -1
+      let best = 0
+      bars.forEach((b, i) => {
+        const boost = target < 0 ? 0 : Math.max(0, 1 - Math.abs(i + 0.5 - target) / 5)
+        b.style.setProperty('--boost', boost.toFixed(3))
+        if (boost > best) {
+          best = boost
+          peak = i
+        }
+      })
+      bars.forEach((b, i) => b.toggleAttribute('data-peak', i === peak && best > 0.6))
+    }
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(apply)
+    }
+    const move = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect()
+      target = ((e.clientX - r.left) / r.width) * bars.length
+      schedule()
+    }
+    const leave = () => {
+      target = -1
+      schedule()
+    }
+    // Слушаем всю первую секцию: столбики отзываются, даже если курсор над заголовком
+    const zone = el.closest('section') ?? el
+    zone.addEventListener('pointermove', move as EventListener)
+    zone.addEventListener('pointerleave', leave)
+    return () => {
+      zone.removeEventListener('pointermove', move as EventListener)
+      zone.removeEventListener('pointerleave', leave)
+      cancelAnimationFrame(raf)
+    }
+  }, [])
+  return (
+    <div className="meter" ref={ref} aria-hidden="true">
+      {meterHeights.map((h, i) => (
+        <span key={i} className="meter__bar" style={{ '--h': h, '--i': i } as CSSProperties} />
+      ))}
     </div>
   )
 }

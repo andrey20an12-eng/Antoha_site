@@ -32,7 +32,9 @@ export async function submitLead(_prev: LeadState, form: FormData): Promise<Lead
   if (str(form.get('company'))) return { ok: true, code: 'ok' }
 
   const h = await headers()
-  const ip = (h.get('x-forwarded-for') || h.get('x-real-ip') || 'local').split(',')[0].trim()
+  // IP посетителя: X-Real-IP ставит Caddy (подделать нельзя); иначе — последний адрес в X-Forwarded-For,
+  // его дописывает ближайший прокси. Первый адрес в цепочке посетитель может подставить сам и обойти антиспам.
+  const ip = (h.get('x-real-ip') || (h.get('x-forwarded-for') || 'local').split(',').pop() || 'local').trim()
   const { captchaOn, getIntegrations, verifyCaptcha } = await import('@/lib/integrations')
   const antispam = (await getIntegrations(await getClient())).antispam
   if (rateLimited(ip, antispam.rateLimit)) {
