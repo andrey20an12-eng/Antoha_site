@@ -357,9 +357,33 @@ need_bind_cap() {
   ok "Caddy может слушать 80/443"
 }
 
+# Потолок памяти Node (куча V8) по умолчанию считается от ОЗУ без подкачки: на сервере с 1 ГБ это ~0,5 ГБ,
+# а проверке TypeScript при сборке нужно больше — она падала «JavaScript heap out of memory».
+# На маленьких машинах поднимаем потолок до 2 ГБ (остальное возьмётся из подкачки) и проверяем, что подкачка есть.
+build_node_options() {
+  local opts="--no-deprecation" mem=0 swap=0
+  if [ -r /proc/meminfo ]; then
+    mem="$(awk '/^MemTotal:/ {print int($2/1024)}' /proc/meminfo)"
+    swap="$(awk '/^SwapTotal:/ {print int($2/1024)}' /proc/meminfo)"
+  fi
+  if [ "${mem:-0}" -gt 0 ] && [ "$mem" -lt 3000 ]; then
+    [ $((mem + swap)) -ge 2500 ] || die "Для сборки нужно около 2,5 ГБ памяти, а здесь ОЗУ $mem МБ + подкачка $swap МБ.
+  Добавьте подкачку 2 ГБ (один раз, под root или через sudo):
+    fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+    grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  и повторите команду."
+    opts="$opts --max-old-space-size=2048"
+    warn "памяти мало (ОЗУ $mem МБ + подкачка $swap МБ) — сборка пойдёт с подкачкой и займёт 10–20 минут" >&2
+  fi
+  printf '%s' "$opts"
+}
+
 build() {
   say "Сборка сайта (2–4 минуты)…"
-  "${PNPM[@]}" build
+  local opts
+  opts="$(build_node_options)"
+  # То же, что pnpm build, но со своим NODE_OPTIONS (скрипт build в package.json его перезаписывает)
+  NODE_OPTIONS="$opts" "${PNPM[@]}" exec next build
   # Сервер из сборки standalone: статика и public рядом с ним
   rm -rf .next/standalone/.next/static .next/standalone/public
   cp -R .next/static .next/standalone/.next/static
@@ -898,8 +922,9 @@ cmd_public() {
   [ -n "$host" ] || die "Укажите адрес: ./scripts/local.sh public 176.222.54.202 [--system-caddy] или ./scripts/local.sh public antonvedet.ru"
   need_node
   load_env
+  local given="$host"
   is_ip "$host" || host="$(to_ascii_host "$host")"
-  is_ip "$host" || is_domain "$host" || die "«$host» — не IP-адрес и не домен"
+  is_ip "$host" || is_domain "$host" || die "«$given» — не IP-адрес и не домен. Пример: ./scripts/local.sh public antonvedet.ru или ./scripts/local.sh public 212.193.191.223 443"
   [ -n "$tls" ] || tls="${PUBLIC_TLS:-self}"
   need_postgres
   # Без администратора любой, кто первым откроет /admin снаружи, создаст себе учётку с полными правами
