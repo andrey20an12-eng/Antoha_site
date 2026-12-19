@@ -5,5 +5,6 @@ cd "$(dirname "$0")/.."
 [[ -d .git ]] && git pull --ff-only
 docker compose build app
 docker compose up -d
-docker image prune -f >/dev/null
+# Чистим только старые образы этого сайта — образы других проектов на машине не трогаем
+docker image prune -f --filter "label=project=antoha-site" >/dev/null
 echo "✓ обновлено"
