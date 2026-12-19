@@ -163,6 +163,8 @@ start() {
     return
   fi
   [ -f .next/standalone/server.js ] || die "Нет сборки. Выполните: ./scripts/local.sh setup"
+  # Без базы сервер стартует и сразу падает — проверяем заранее (например, после перезагрузки компьютера)
+  need_postgres
   port_free "$LOCAL_PORT" || die "Порт $LOCAL_PORT занят другой программой. Поменяйте LOCAL_PORT и SITE_URL в .env.local."
   mkdir -p "$STATE"
   # Только 127.0.0.1: с других устройств в сети сайт не виден. Сервер уходит в фон и живёт после закрытия терминала
@@ -172,16 +174,24 @@ start() {
   ) &
   echo $! >"$PID_FILE"
   for _ in $(seq 1 60); do
-    if node -e 'fetch(process.argv[1]).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))' "$SITE_URL/robots.txt"; then
+    # Готов, когда отвечает запрос к базе: robots.txt отдаётся и без неё, и сервер мог упасть следом
+    if node -e 'fetch(process.argv[1]).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))' "$SITE_URL/api/pages?limit=1&depth=0"; then
       # Первый запрос применяет миграции, затем пересобираем страницы с данными из базы
       node -e 'fetch(process.argv[1],{method:"POST"}).catch(()=>{})' "$SITE_URL/revalidate?secret=$REVALIDATE_SECRET"
       ok "сайт: $SITE_URL   админка: $SITE_URL/admin"
       return
     fi
-    running || die "Сервер не запустился. Журнал: $LOG_FILE"
+    if ! running; then
+      rm -f "$PID_FILE"
+      die "Сервер не запустился. Последние строки журнала $LOG_FILE:
+$(tail -n 15 "$LOG_FILE")"
+    fi
     sleep 1
   done
-  die "Сервер долго не отвечает. Журнал: $LOG_FILE"
+  # Не оставляем в фоне сервер, который не видит базу: иначе следующий start скажет «уже работает»
+  stop >/dev/null
+  die "Сайт не отвечает за 60 секунд (часто — база: пароль в .env.local или PostgreSQL). Сервер остановлен. Последние строки журнала $LOG_FILE:
+$(tail -n 15 "$LOG_FILE")"
 }
 
 stop() {
