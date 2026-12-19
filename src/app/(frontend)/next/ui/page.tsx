@@ -44,7 +44,7 @@ export default async function UiKit() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 40, flexWrap: 'wrap' }}>
           <h1 className="t-display rise">Белый</h1>
           <p className="rise rise--2" style={{ maxWidth: 520, color: 'var(--ink-3)' }}>
-            Дизайн-система v4. Белый фон, чёрная типографика, ч/б фото и видео. Акцент сейчас{' '}
+            Дизайн-система v4. Белый фон, чёрная типографика, фото и видео в цвете или ч/б — по настройке. Акцент сейчас{' '}
             <b style={{ color: 'var(--accent)' }}>{settings.accent || '#2F3CFF'}</b> — меняется в «Настройки сайта →
             Оформление».
           </p>

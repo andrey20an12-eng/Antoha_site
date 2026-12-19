@@ -105,7 +105,7 @@ export const HeroVideoBlock = define({
               'mp4 или webm, 8–12 секунд, без звука или с тихим звуком, до 8 МБ. Ч/б, светлый ключ.',
             ),
             videoField('videoMobile', 'Видео (телефон, вертикальное 4:5)', 'Пусто — на телефоне покажется то же видео.'),
-            imageField('poster', 'Постер', 'Кадр, который виден, пока видео грузится. Тоже ч/б.'),
+            imageField('poster', 'Постер', 'Кадр, который виден, пока видео грузится.'),
             {
               type: 'row',
               fields: [
@@ -450,11 +450,16 @@ export const GalleryBlock = define({
       ],
     },
     {
-      name: 'grayscale',
-      label: 'Делать фото ч/б автоматически',
-      type: 'checkbox',
-      defaultValue: true,
-      admin: { description: 'Стиль v4: только ч/б. Цветные фото станут чёрно-белыми на сайте.' },
+      name: 'photoStyle',
+      label: 'Цвет фото в этой галерее',
+      type: 'select',
+      defaultValue: 'inherit',
+      options: [
+        { label: 'Как на всём сайте', value: 'inherit' },
+        { label: 'Цветные', value: 'color' },
+        { label: 'Чёрно-белые', value: 'bw' },
+      ],
+      admin: { description: 'Общий выбор — «Настройки сайта → Оформление → Фото и видео на сайте».' },
     },
     {
       name: 'images',

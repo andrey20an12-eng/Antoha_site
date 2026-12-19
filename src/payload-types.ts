@@ -294,7 +294,7 @@ export interface Page {
              */
             videoMobile?: (number | null) | Media;
             /**
-             * Кадр, который виден, пока видео грузится. Тоже ч/б.
+             * Кадр, который виден, пока видео грузится.
              */
             poster?: (number | null) | Media;
             showSound?: boolean | null;
@@ -652,9 +652,9 @@ export interface Page {
             heading?: string | null;
             layout?: ('grid' | 'strip' | 'feature') | null;
             /**
-             * Стиль v4: только ч/б. Цветные фото станут чёрно-белыми на сайте.
+             * Общий выбор — «Настройки сайта → Оформление → Фото и видео на сайте».
              */
-            grayscale?: boolean | null;
+            photoStyle?: ('inherit' | 'color' | 'bw') | null;
             images?:
               | {
                   image: number | Media;
@@ -1204,7 +1204,7 @@ export interface Service {
              */
             videoMobile?: (number | null) | Media;
             /**
-             * Кадр, который виден, пока видео грузится. Тоже ч/б.
+             * Кадр, который виден, пока видео грузится.
              */
             poster?: (number | null) | Media;
             showSound?: boolean | null;
@@ -1562,9 +1562,9 @@ export interface Service {
             heading?: string | null;
             layout?: ('grid' | 'strip' | 'feature') | null;
             /**
-             * Стиль v4: только ч/б. Цветные фото станут чёрно-белыми на сайте.
+             * Общий выбор — «Настройки сайта → Оформление → Фото и видео на сайте».
              */
-            grayscale?: boolean | null;
+            photoStyle?: ('inherit' | 'color' | 'bw') | null;
             images?:
               | {
                   image: number | Media;
@@ -1976,7 +1976,7 @@ export interface Service {
   _status?: ('draft' | 'published') | null;
 }
 /**
- * Фото (jpg, png, webp) и короткие видео (mp4, webm). Стиль сайта — ч/б, светлый ключ.
+ * Фото (jpg, png, webp) и короткие видео (mp4, webm). Лучше светлые кадры: дневной свет, светлый фон. Цвет или ч/б — «Настройки сайта → Оформление».
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".
@@ -1984,7 +1984,7 @@ export interface Service {
 export interface Media {
   id: number;
   /**
-   * Что на фото или видео, своими словами. Пример: «Антон с микрофоном у свадебного стола, ч/б». Нужно для Яндекса и незрячих посетителей.
+   * Что на фото или видео, своими словами. Пример: «Антон с микрофоном у свадебного стола». Нужно для Яндекса и незрячих посетителей.
    */
   alt: string;
   /**
@@ -2788,7 +2788,7 @@ export interface PagesSelect<T extends boolean = true> {
               label?: T;
               heading?: T;
               layout?: T;
-              grayscale?: T;
+              photoStyle?: T;
               images?:
                 | T
                 | {
@@ -3168,7 +3168,7 @@ export interface ServicesSelect<T extends boolean = true> {
               label?: T;
               heading?: T;
               layout?: T;
-              grayscale?: T;
+              photoStyle?: T;
               images?:
                 | T
                 | {
@@ -3817,7 +3817,7 @@ export interface Home {
              */
             videoMobile?: (number | null) | Media;
             /**
-             * Кадр, который виден, пока видео грузится. Тоже ч/б.
+             * Кадр, который виден, пока видео грузится.
              */
             poster?: (number | null) | Media;
             showSound?: boolean | null;
@@ -4175,9 +4175,9 @@ export interface Home {
             heading?: string | null;
             layout?: ('grid' | 'strip' | 'feature') | null;
             /**
-             * Стиль v4: только ч/б. Цветные фото станут чёрно-белыми на сайте.
+             * Общий выбор — «Настройки сайта → Оформление → Фото и видео на сайте».
              */
-            grayscale?: boolean | null;
+            photoStyle?: ('inherit' | 'color' | 'bw') | null;
             images?:
               | {
                   image: number | Media;
@@ -4824,6 +4824,10 @@ export interface Setting {
    * Только для действий: «свободно», play, выбранная дата и кнопка заявки. Остальное — чёрное на белом.
    */
   accent?: ('#2F3CFF' | '#E8411C' | '#0A0A0A') | null;
+  /**
+   * Для всех фото и видео сразу. Файлы в медиатеке не меняются: переключить можно в любой момент. У галереи можно выбрать своё.
+   */
+  photoStyle?: ('color' | 'bw') | null;
   form?: {
     /**
      * Пример: «Имя». До 28 символов.
@@ -5444,7 +5448,7 @@ export interface HomeSelect<T extends boolean = true> {
               label?: T;
               heading?: T;
               layout?: T;
-              grayscale?: T;
+              photoStyle?: T;
               images?:
                 | T
                 | {
@@ -5742,6 +5746,7 @@ export interface SettingsSelect<T extends boolean = true> {
   email?: T;
   workArea?: T;
   accent?: T;
+  photoStyle?: T;
   form?:
     | T
     | {
