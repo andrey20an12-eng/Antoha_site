@@ -103,6 +103,37 @@
 - Не откроется, пока в админке нет ни одного пользователя: иначе первый, кто зайдёт на `/admin`, станет администратором.
 - За роутером нужен проброс TCP 3010 на этот компьютер; с ufw — `sudo ufw allow 3010/tcp`. Скрипт подскажет сам.
 
+### Постоянный сервер без Docker: домен, автозапуск, бэкапы
+
+```bash
+./scripts/local.sh public antonvedet.ru [--www] [--index]   # https://antonvedet.ru, порты 80/443
+./scripts/local.sh autostart on                               # поднимется после перезагрузки, перезапустится при сбое
+./scripts/local.sh autobackup on                              # бэкап каждый день в 04:30, 14 последних
+```
+
+- **Домен:** только порт 443. Свой Caddy из `.local/bin` получает сертификат Let's Encrypt сам и перенаправляет `http://` → `https://` (если порт 80 свободен). Слушать 80/443 от обычного пользователя ему позволяет `setcap cap_net_bind_service` на этот файл — скрипт один раз спросит sudo. `--www` — ещё и `www.домен` с перенаправлением (нужна A-запись и для www). Кириллический домен можно писать как есть — скрипт переведёт его в `xn--…`.
+- **IP на порту 443** (`public 212.193.191.223 443`): тоже Let's Encrypt — короткий сертификат на IP (`profile shortlived`), без предупреждений браузера.
+- **Поисковики:** по умолчанию закрыто (`X-Robots-Tag: noindex`). На запуске — та же команда с `--index`, плюс «Настройки сайта → Сайт и SEO → Разрешить индексировать».
+- **Автозапуск:** службы `antoha-site` и `antoha-caddy` — `systemd --user` вашего пользователя (не root-службы); `loginctl enable-linger` (один раз sudo), чтобы они жили без входа по SSH. `start/stop/update` дальше работают через systemd сами. Состояние — `systemctl --user status antoha-site`, журнал — `./scripts/local.sh logs`.
+- **Бэкап:** `./scripts/local.sh backup [--keep 14]` → `.local/backups/antoha-ДАТА.tar.gz`: база (`pg_dump -Fc` без владельцев и прав — восстанавливается в любую базу PostgreSQL 14+), загрузки, `PAYLOAD_SECRET`. Архивы лежат на том же сервере — периодически забирайте свежий к себе: `scp сервер:папка/.local/backups/antoha-….tar.gz .`
+- **Восстановление:** `./scripts/local.sh restore АРХИВ` (спросит подтверждение, заменит базу и загрузки, применит миграции, пересоберёт). Понимает и архивы Docker-версии (`scripts/backup.sh`).
+
+### Переезд на другой сервер без Docker
+
+```bash
+# старый сервер
+./scripts/local.sh backup                                    # → .local/backups/antoha-ДАТА.tar.gz
+scp .local/backups/antoha-ДАТА.tar.gz пользователь@НОВЫЙ_IP:~/
+# новый сервер (Node 24 через nvm, sudo apt install postgresql)
+git clone -b v4 https://github.com/andrey20an12-eng/Antoha_site.git ~/antoha_site && cd ~/antoha_site
+./scripts/local.sh setup --from ~/antoha-ДАТА.tar.gz          # база, фото, логины и ключи «Подключений» — как были
+./scripts/local.sh public ДОМЕН && ./scripts/local.sh autostart on && ./scripts/local.sh autobackup on
+```
+
+`PAYLOAD_SECRET` переезжает в архиве: им зашифрованы ключи бота, SMTP и капчи и подписаны входы в админку. С новым секретом они бы не расшифровались.
+
+На сервере с 1 ГБ памяти сборке (`next build`) может не хватить памяти: перед `setup` добавьте swap на 2 ГБ (`fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile`, строка `/swapfile none swap sw 0 0` в `/etc/fstab`).
+
 ## Запуск на сервере (первый раз)
 
 Нужен VPS с Ubuntu/Debian (от 2 ГБ RAM, лучше в РФ — из-за 152-ФЗ) и домен, направленный A-записью на IP сервера.

@@ -12,7 +12,16 @@
 #
 #   ./scripts/local.sh public 176.222.54.202   открыть сайт снаружи: https://176.222.54.202:3010
 #        … --system-caddy                       HTTPS через уже работающий системный Caddy (его сертификат на этот IP)
+#   ./scripts/local.sh public antonvedet.ru     постоянный адрес: https://antonvedet.ru (порты 80/443, Let's Encrypt)
+#        … --www                                ещё и www.antonvedet.ru → перенаправление на основной адрес
+#        … --index                              разрешить поисковикам (по умолчанию закрыто: X-Robots-Tag noindex)
 #   ./scripts/local.sh private                  вернуть только http://127.0.0.1:3010
+#
+#   ./scripts/local.sh backup [--keep 14]       архив: база + загрузки + секрет → .local/backups/
+#   ./scripts/local.sh restore АРХИВ            восстановить сайт из архива (заменит базу и загрузки)
+#   ./scripts/local.sh setup --from АРХИВ       первый запуск на новом сервере сразу с данными из архива
+#   ./scripts/local.sh autostart on|off         запуск после перезагрузки и перезапуск при сбое (systemd)
+#   ./scripts/local.sh autobackup on|off        ежедневный бэкап в 04:30, хранить 14 последних (cron)
 #
 # Изоляция:
 #   • своя база и свой пользователь PostgreSQL (antoha_local): чужие базы не читаются и не меняются;
@@ -40,6 +49,12 @@ CADDY_BIN="$STATE/bin/caddy"
 CADDY_PID="$STATE/caddy.pid"
 CADDY_LOG="$STATE/caddy.log"
 CADDYFILE="$STATE/Caddyfile"
+BACKUP_DIR="$STATE/backups"
+
+# Автозапуск: службы systemd вашего пользователя (systemctl --user), без root-служб
+UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+UNIT_SITE=antoha-site.service
+UNIT_CADDY=antoha-caddy.service
 
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 ok() { printf '  \033[32m✓\033[0m %s\n' "$*"; }
@@ -156,6 +171,55 @@ free_port() {
 
 rand() { node -e 'process.stdout.write(require("crypto").randomBytes(Number(process.argv[1])).toString("hex"))' "$1"; }
 
+# Новый .env.local. create_env [PAYLOAD_SECRET] — при переезде секрет берётся из архива:
+# им зашифрованы ключи в «Настройки → Подключения» и подписаны входы в админку
+create_env() {
+  local port pass secret="${1:-}"
+  say "Создаю настройки .env.local (файл не попадает в git)"
+  port="$(free_port "$DEFAULT_PORT")"
+  [ "$port" = "$DEFAULT_PORT" ] || warn "порт $DEFAULT_PORT занят — беру $port"
+  pass="$(rand 16)"
+  [ -n "$secret" ] || secret="$(rand 32)"
+  cat >"$ENV_FILE" <<EOF
+# Локальный запуск без Docker (scripts/local.sh). Файл в .gitignore — не коммитить.
+LOCAL_PORT=$port
+SITE_URL=http://127.0.0.1:$port
+DB_NAME=antoha_local
+DB_USER=antoha_local
+DB_PASSWORD=$pass
+DB_PORT=5432
+DATABASE_URL=postgres://antoha_local:$pass@127.0.0.1:5432/antoha_local
+PAYLOAD_SECRET=$secret
+REVALIDATE_SECRET=$(rand 16)
+MEDIA_DIR=$STATE/media
+EOF
+  chmod 600 "$ENV_FILE"
+  ok ".env.local, порт $port"
+}
+
+# Свой пользователь и своя база в PostgreSQL (другие базы не трогаем)
+ensure_db() {
+  say "Своя база в PostgreSQL: пользователь и база $DB_NAME"
+  admin_psql -q <<SQL
+DO \$\$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$DB_USER') THEN
+    CREATE ROLE $DB_USER LOGIN PASSWORD '$DB_PASSWORD';
+  ELSE
+    ALTER ROLE $DB_USER LOGIN PASSWORD '$DB_PASSWORD';
+  END IF;
+END
+\$\$;
+SELECT 'CREATE DATABASE $DB_NAME OWNER $DB_USER' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '$DB_NAME')\gexec
+SQL
+  ok "база готова (другие базы не тронуты)"
+}
+
+# Адрес — IP или домен? (домен приводится к виду для DNS: лешко.рф → xn--…)
+is_ip() { [[ "$1" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; }
+to_ascii_host() { node -e 'process.stdout.write(require("url").domainToASCII(process.argv[1].toLowerCase().replace(/\.$/,"")))' "$1"; }
+is_domain() { [[ "$1" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+(xn--[a-z0-9-]+|[a-z]{2,})$ ]]; }
+
 load_env() {
   [ -f "$ENV_FILE" ] || die "Сначала выполните: ./scripts/local.sh setup"
   set -a
@@ -215,6 +279,84 @@ wait_url() { # wait_url URL СЕКУНД ПРОВЕРКА_ЖИВ
 }
 caddy_alive() { [ -n "$(caddy_pid)" ]; }
 
+# ───────── Автозапуск (systemd --user) ─────────
+
+sysd() { systemctl --user "$@"; }
+autostart_on() { [ -f "$UNIT_DIR/$UNIT_SITE" ]; }
+site_unit_alive() { sysd is-active --quiet "$UNIT_SITE"; }
+caddy_unit_alive() { sysd is-active --quiet "$UNIT_CADDY"; }
+needs_own_caddy() { [ -n "${PUBLIC_HOST:-}" ] && [ "${PUBLIC_TLS:-self}" != system ]; }
+
+# Файлы служб. Пути к Node и Caddy — абсолютные, поэтому после смены Node (nvm) их переписывает update
+write_units() {
+  [[ "$ROOT" != *" "* ]] || die "В пути к папке проекта есть пробел ($ROOT) — systemd так не умеет. Перенесите папку."
+  mkdir -p "$UNIT_DIR"
+  cat >"$UNIT_DIR/$UNIT_SITE" <<EOF
+# Создано scripts/local.sh autostart — не править вручную
+[Unit]
+Description=Сайт Антона Лешко: сервер Next.js ($ROOT)
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=$ROOT/.next/standalone
+EnvironmentFile=$ENV_FILE
+Environment=NODE_ENV=production HOSTNAME=127.0.0.1 NEXT_TELEMETRY_DISABLED=1
+# После перезагрузки PostgreSQL может подняться позже сайта — тогда systemd просто повторит запуск через 5 секунд
+ExecStart=/usr/bin/env PORT=\${LOCAL_PORT} $(command -v node) server.js
+Restart=always
+RestartSec=5
+StandardOutput=append:$LOG_FILE
+StandardError=append:$LOG_FILE
+
+[Install]
+WantedBy=default.target
+EOF
+  if needs_own_caddy; then
+    cat >"$UNIT_DIR/$UNIT_CADDY" <<EOF
+# Создано scripts/local.sh autostart — не править вручную
+[Unit]
+Description=Сайт Антона Лешко: HTTPS (Caddy из $STATE/bin)
+After=network-online.target $UNIT_SITE
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=$STATE
+Environment=XDG_DATA_HOME=$STATE/caddy XDG_CONFIG_HOME=$STATE/caddy HOME=$STATE/caddy
+ExecStart=$CADDY_BIN run --config $CADDYFILE --adapter caddyfile
+Restart=always
+RestartSec=5
+StandardOutput=append:$CADDY_LOG
+StandardError=append:$CADDY_LOG
+
+[Install]
+WantedBy=default.target
+EOF
+  else
+    sysd disable --now "$UNIT_CADDY" >/dev/null 2>&1 || true
+    rm -f "$UNIT_DIR/$UNIT_CADDY"
+  fi
+  sysd daemon-reload
+  sysd enable "$UNIT_SITE" >/dev/null 2>&1
+  if needs_own_caddy; then sysd enable "$UNIT_CADDY" >/dev/null 2>&1; fi
+}
+
+# Режим поменялся (public/private/update) — обновить службы, если автозапуск включён
+refresh_units() { if autostart_on; then write_units; fi; }
+
+# Порты ниже 1024 (80/443): право только для файла .local/bin/caddy, сам Caddy работает от вашего пользователя
+need_bind_cap() {
+  [ "${PUBLIC_PORT:-0}" -lt 1024 ] || return 0
+  if command -v getcap >/dev/null && getcap "$CADDY_BIN" 2>/dev/null | grep -q cap_net_bind_service; then return 0; fi
+  [ "$(id -u)" = 0 ] && return 0
+  command -v setcap >/dev/null || die "Нет setcap. Ubuntu: sudo apt install libcap2-bin"
+  say "  Caddy нужно право слушать порты 80 и 443 — одна команда sudo, только для файла $CADDY_BIN:"
+  sudo setcap 'cap_net_bind_service=+ep' "$CADDY_BIN" || die "Не удалось дать Caddy право на порты 80/443"
+  ok "Caddy может слушать 80/443"
+}
+
 build() {
   say "Сборка сайта (2–4 минуты)…"
   "${PNPM[@]}" build
@@ -239,15 +381,22 @@ start() {
     port_free "$LOCAL_PORT" || die "Порт $LOCAL_PORT занят другой программой. Поменяйте LOCAL_PORT и SITE_URL в .env.local."
     mkdir -p "$STATE"
     # Только 127.0.0.1: напрямую с других устройств сервер не виден (снаружи — только через Caddy в режиме public).
-    # Сервер уходит в фон и живёт после закрытия терминала
-    (
-      cd .next/standalone || exit 1
-      NODE_ENV=production PORT="$LOCAL_PORT" HOSTNAME=127.0.0.1 exec nohup node server.js </dev/null >>"$LOG_FILE" 2>&1
-    ) &
-    echo $! >"$PID_FILE"
+    local alive=running
+    if autostart_on; then
+      # Автозапуск включён: сервером управляет systemd (перезапустит при сбое и после перезагрузки)
+      sysd start "$UNIT_SITE" || die "systemd не запустил $UNIT_SITE: systemctl --user status $UNIT_SITE"
+      alive=site_unit_alive
+    else
+      # Сервер уходит в фон и живёт после закрытия терминала
+      (
+        cd .next/standalone || exit 1
+        NODE_ENV=production PORT="$LOCAL_PORT" HOSTNAME=127.0.0.1 exec nohup node server.js </dev/null >>"$LOG_FILE" 2>&1
+      ) &
+      echo $! >"$PID_FILE"
+    fi
     # Готов, когда отвечает запрос к базе: robots.txt отдаётся и без неё, и сервер мог упасть следом
     local rc=0
-    wait_url "$node_url/api/pages?limit=1&depth=0" 60 running || rc=$?
+    wait_url "$node_url/api/pages?limit=1&depth=0" 60 "$alive" || rc=$?
     if [ "$rc" = 2 ]; then
       rm -f "$PID_FILE"
       die "Сервер не запустился. Последние строки журнала $LOG_FILE:
@@ -261,12 +410,17 @@ $(tail -n 15 "$LOG_FILE")"
     # Первый запрос применил миграции, теперь пересобираем страницы с данными из базы
     node -e 'fetch(process.argv[1],{method:"POST"}).catch(()=>{})' "$node_url/revalidate?secret=$REVALIDATE_SECRET"
   fi
-  if [ -n "${PUBLIC_HOST:-}" ] && [ "${PUBLIC_TLS:-self}" != system ]; then start_caddy; fi
+  if needs_own_caddy; then start_caddy; fi
   ok "сайт: $SITE_URL   админка: $SITE_URL/admin"
 }
 
 stop() {
   local pid any=""
+  if autostart_on; then
+    sysd is-active --quiet "$UNIT_SITE" "$UNIT_CADDY" 2>/dev/null && any=1
+    sysd stop "$UNIT_CADDY" "$UNIT_SITE" 2>/dev/null || true
+  fi
+  # …и всё, что запущено вручную, без systemd
   for pid in $(caddy_pid) $(server_pid); do
     any=1
     kill "$pid" 2>/dev/null || true
@@ -307,14 +461,40 @@ ensure_caddy() {
   ok "Caddy $CADDY_VERSION (подпись архива сверена)"
 }
 
+# Адрес сайта в Caddyfile и как получить сертификат:
+#   домен, порт 443  → Let's Encrypt на домен (проверка на 80 или 443);
+#   IP, порт 443     → Let's Encrypt на IP (короткий сертификат, profile shortlived);
+#   IP, другой порт  → свой сертификат (Let's Encrypt проверяет только 80/443) — браузер предупредит.
+site_address() {
+  if [ "$PUBLIC_PORT" = 443 ]; then echo "$PUBLIC_HOST"; else echo "https://$PUBLIC_HOST:$PUBLIC_PORT"; fi
+}
+site_tls() {
+  if [ "$PUBLIC_PORT" != 443 ]; then
+    printf '\ttls internal\n'
+  elif is_ip "$PUBLIC_HOST"; then
+    printf '\ttls {\n\t\tissuer acme {\n\t\t\tprofile shortlived\n\t\t}\n\t}\n'
+  fi
+}
+robots_header() {
+  # Пока сайт не запущен официально — закрыт от поисковиков (настройка «Разрешить индексировать» в базе не меняется)
+  if [ "${PUBLIC_INDEX:-}" = 1 ]; then echo "		# Поисковикам разрешено (public … --index)"; else echo '		X-Robots-Tag "noindex, nofollow"'; fi
+}
+www_block() {
+  [ "${PUBLIC_WWW:-}" = 1 ] && is_domain "$PUBLIC_HOST" || return 0
+  printf '\nwww.%s {\n\tredir https://%s{uri} permanent\n}\n' "$PUBLIC_HOST" "$PUBLIC_HOST"
+}
+
 write_caddyfile() {
+  local redirects=""
+  # Перенаправление http → https и проверки Let's Encrypt на порту 80 — только если порт 80 наш
+  [ "${PUBLIC_HTTP:-}" = 1 ] || redirects="	# Порт 80 не слушаем: перенаправлений http → https нет
+	auto_https disable_redirects"
   cat >"$CADDYFILE" <<EOF
 # Создано scripts/local.sh public — не править вручную, перезапишется
 {
 	admin off
 	persist_config off
-	# Без перенаправлений с порта 80: снаружи слушаем только $PUBLIC_PORT
-	auto_https disable_redirects
+$redirects
 	# В систему корневой сертификат не ставим
 	skip_install_trust
 	servers {
@@ -325,8 +505,7 @@ write_caddyfile() {
 (site) {
 	encode zstd gzip
 	header {
-		# Это не боевой адрес: закрыто от поисковиков, чтобы не было дублей будущего домена
-		X-Robots-Tag "noindex, nofollow"
+$(robots_header)
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
@@ -343,13 +522,12 @@ write_caddyfile() {
 	}
 }
 
-https://$PUBLIC_HOST:$PUBLIC_PORT {
-	# Свой сертификат (локальный центр Caddy в .local/caddy): Let's Encrypt для IP проверяет только порты 80/443
-	tls internal
+$(site_address) {
+$(site_tls)
 	import site
 }
-
-# С самого компьютера — всегда свой сертификат
+$(www_block)
+# С самого компьютера — всегда свой сертификат (для проверки скриптом)
 https://127.0.0.1:$PUBLIC_PORT {
 	tls internal
 	import site
@@ -362,19 +540,18 @@ EOF
 # новый не запрашивается, проверки на порту 80 и сайты другого проекта не меняются.
 SYSTEM_BLOCK="$STATE/system-caddy-block.caddy"
 write_system_block() {
+  local addr="$PUBLIC_HOST:$PUBLIC_PORT" tls=""
+  [ "$PUBLIC_PORT" = 443 ] && addr="$PUBLIC_HOST"
+  # Для IP — тот же короткий сертификат, что у системного Caddy; для домена Caddy сам получит обычный
+  if is_ip "$PUBLIC_HOST"; then tls="$(printf '\ttls {\n\t\tissuer acme {\n\t\t\tprofile shortlived\n\t\t}\n\t}')"; fi
   cat >"$SYSTEM_BLOCK" <<EOF
 
 # ── Сайт Антона Лешко (antoha_site, scripts/local.sh public --system-caddy). Убрать — удалить этот блок ──
-$PUBLIC_HOST:$PUBLIC_PORT {
-	tls {
-		issuer acme {
-			profile shortlived
-		}
-	}
+$addr {
+$tls
 	encode zstd gzip
 	header {
-		# Не боевой адрес: закрыто от поисковиков
-		X-Robots-Tag "noindex, nofollow"
+$(robots_header)
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
@@ -390,6 +567,7 @@ $PUBLIC_HOST:$PUBLIC_PORT {
 		header_up X-Real-IP {remote_host}
 	}
 }
+$(www_block)
 # ── конец блока antoha_site ──
 EOF
 }
@@ -400,17 +578,28 @@ start_caddy() {
     return
   fi
   [ -x "$CADDY_BIN" ] || die "Нет Caddy. Выполните: ./scripts/local.sh public $PUBLIC_HOST"
-  port_free "$PUBLIC_PORT" 0.0.0.0 || die "Порт $PUBLIC_PORT занят другой программой (проверить: ss -tlnp | grep :$PUBLIC_PORT)."
+  port_free "$PUBLIC_PORT" 0.0.0.0 || die "Порт $PUBLIC_PORT занят другой программой (проверить: sudo ss -tlnp | grep :$PUBLIC_PORT)."
+  if [ "${PUBLIC_HTTP:-}" = 1 ] && ! port_free 80 0.0.0.0; then
+    die "Порт 80 занят другой программой (sudo ss -tlnp | grep :80). Освободите его или повторите ./scripts/local.sh public $PUBLIC_HOST — скрипт обойдётся без порта 80."
+  fi
+  need_bind_cap
   write_caddyfile
-  (
-    cd "$STATE" || exit 1
-    XDG_DATA_HOME="$STATE/caddy" XDG_CONFIG_HOME="$STATE/caddy" HOME="$STATE/caddy" \
-      exec nohup "$CADDY_BIN" run --config "$CADDYFILE" --adapter caddyfile </dev/null >>"$CADDY_LOG" 2>&1
-  ) &
-  echo $! >"$CADDY_PID"
+  local alive=caddy_alive
+  if autostart_on && [ -f "$UNIT_DIR/$UNIT_CADDY" ]; then
+    sysd start "$UNIT_CADDY" || die "systemd не запустил $UNIT_CADDY: systemctl --user status $UNIT_CADDY"
+    alive=caddy_unit_alive
+  else
+    (
+      cd "$STATE" || exit 1
+      XDG_DATA_HOME="$STATE/caddy" XDG_CONFIG_HOME="$STATE/caddy" HOME="$STATE/caddy" \
+        exec nohup "$CADDY_BIN" run --config "$CADDYFILE" --adapter caddyfile </dev/null >>"$CADDY_LOG" 2>&1
+    ) &
+    echo $! >"$CADDY_PID"
+  fi
   local rc=0
-  wait_url "https://127.0.0.1:$PUBLIC_PORT/api/pages?limit=1&depth=0" 30 caddy_alive || rc=$?
+  wait_url "https://127.0.0.1:$PUBLIC_PORT/api/pages?limit=1&depth=0" 30 "$alive" || rc=$?
   if [ "$rc" != 0 ]; then
+    if autostart_on; then sysd stop "$UNIT_CADDY" 2>/dev/null || true; fi
     kill "$(caddy_pid)" 2>/dev/null || true
     rm -f "$CADDY_PID"
     die "HTTPS (Caddy) не поднялся. Последние строки $CADDY_LOG:
@@ -422,63 +611,44 @@ $(tail -n 15 "$CADDY_LOG")"
 # ───────── Команды ─────────
 
 cmd_setup() {
+  local from=""
+  if [ "${1:-}" = --from ]; then
+    from="${2:-}"
+    [ -f "$from" ] || die "Нет архива «$from». Пример: ./scripts/local.sh setup --from ~/antoha-20261219-2100.tar.gz"
+  fi
   say "Проверяю компьютер"
   need_node
   need_postgres
 
-  if [ -f "$ENV_FILE" ]; then
-    ok "настройки уже есть: .env.local"
-    load_env
+  if [ -n "$from" ]; then
+    # Переезд: база, загрузки и PAYLOAD_SECRET из архива, стартовое наполнение не нужно
+    restore_data "$from" 0
   else
-    say "Создаю настройки .env.local (секреты — случайные, файл не попадает в git)"
-    local port
-    port="$(free_port "$DEFAULT_PORT")"
-    [ "$port" = "$DEFAULT_PORT" ] || warn "порт $DEFAULT_PORT занят — беру $port"
-    local pass
-    pass="$(rand 16)"
-    cat >"$ENV_FILE" <<EOF
-# Локальный запуск без Docker (scripts/local.sh). Файл в .gitignore — не коммитить.
-LOCAL_PORT=$port
-SITE_URL=http://127.0.0.1:$port
-DB_NAME=antoha_local
-DB_USER=antoha_local
-DB_PASSWORD=$pass
-DB_PORT=5432
-DATABASE_URL=postgres://antoha_local:$pass@127.0.0.1:5432/antoha_local
-PAYLOAD_SECRET=$(rand 32)
-REVALIDATE_SECRET=$(rand 16)
-MEDIA_DIR=$STATE/media
-EOF
-    chmod 600 "$ENV_FILE"
-    ok ".env.local, порт $port"
+    if [ -f "$ENV_FILE" ]; then
+      ok "настройки уже есть: .env.local"
+    else
+      create_env
+    fi
     load_env
+    ensure_db
+    mkdir -p "$STATE/media"
   fi
-
-  say "Своя база в PostgreSQL: пользователь и база $DB_NAME"
-  admin_psql -q <<SQL
-DO \$\$
-BEGIN
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$DB_USER') THEN
-    CREATE ROLE $DB_USER LOGIN PASSWORD '$DB_PASSWORD';
-  ELSE
-    ALTER ROLE $DB_USER LOGIN PASSWORD '$DB_PASSWORD';
-  END IF;
-END
-\$\$;
-SELECT 'CREATE DATABASE $DB_NAME OWNER $DB_USER' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '$DB_NAME')\gexec
-SQL
-  ok "база готова (другие базы не тронуты)"
-  mkdir -p "$STATE/media"
   say "Зависимости проекта (в папку node_modules, глобально ничего не ставится)"
   "${PNPM[@]}" install --frozen-lockfile
   say "Миграции базы"
   "${PNPM[@]}" migrate
-  say "Стартовое наполнение"
-  "${PNPM[@]}" seed:v4
+  if [ -z "$from" ]; then
+    say "Стартовое наполнение"
+    "${PNPM[@]}" seed:v4
+  fi
   build
   start
   echo
-  say "Готово. Откройте $SITE_URL/admin — при первом входе создайте администратора."
+  if [ -n "$from" ]; then
+    say "Готово: сайт с данными из архива. Вход в $SITE_URL/admin — прежние логины и пароли."
+  else
+    say "Готово. Откройте $SITE_URL/admin — при первом входе создайте администратора."
+  fi
   echo "  Остановить: ./scripts/local.sh stop    Запустить снова: ./scripts/local.sh start"
 }
 
@@ -489,7 +659,194 @@ cmd_update() {
   "${PNPM[@]}" migrate
   stop
   build
+  refresh_units
   start
+}
+
+# ───────── Бэкап и восстановление ─────────
+# Архив: db.dump (pg_dump -Fc, без владельцев и прав — подходит для любой базы и версии PostgreSQL 14+),
+# media.tar.gz (загрузки), secrets.env (PAYLOAD_SECRET и REVALIDATE_SECRET), info.txt.
+
+cmd_backup() {
+  local keep=0
+  [ "${1:-}" = --keep ] && keep="${2:-14}"
+  [[ "$keep" =~ ^[0-9]+$ ]] || die "--keep ЧИСЛО — сколько последних архивов хранить"
+  load_env
+  command -v pg_dump >/dev/null || die "Нет pg_dump (Ubuntu: sudo apt install postgresql-client)"
+  umask 077
+  mkdir -p "$BACKUP_DIR" "$MEDIA_DIR"
+  local tmp out stamp files
+  tmp="$(mktemp -d)"
+  stamp="$(date +%Y%m%d-%H%M%S)"
+  say "Бэкап сайта $stamp"
+  pg_dump -Fc --no-owner --no-privileges -d "$DATABASE_URL" -f "$tmp/db.dump" ||
+    { rm -rf "$tmp"; die "pg_dump не сработал (запущен ли PostgreSQL, верен ли пароль в .env.local?)"; }
+  ok "база: $(du -h "$tmp/db.dump" | cut -f1)"
+  tar -czf "$tmp/media.tar.gz" -C "$MEDIA_DIR" .
+  files="$(find "$MEDIA_DIR" -type f | wc -l | tr -d ' ')"
+  ok "загрузки: $files файлов, $(du -h "$tmp/media.tar.gz" | cut -f1)"
+  printf 'PAYLOAD_SECRET=%s\nREVALIDATE_SECRET=%s\n' "$PAYLOAD_SECRET" "$REVALIDATE_SECRET" >"$tmp/secrets.env"
+  {
+    echo "created=$stamp"
+    echo "host=$(hostname)"
+    echo "site_url=$SITE_URL"
+    echo "commit=$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo '?')"
+    echo "pg_dump=$(pg_dump --version | awk '{print $3}')"
+    echo "media_files=$files"
+  } >"$tmp/info.txt"
+  out="$BACKUP_DIR/antoha-$stamp.tar.gz"
+  tar -czf "$out" -C "$tmp" .
+  rm -rf "$tmp"
+  chmod 600 "$out"
+  ok "архив: $out ($(du -h "$out" | cut -f1))"
+  echo "  sha256: $(sha256sum "$out" | cut -d' ' -f1)"
+  echo "  В архиве PAYLOAD_SECRET — им зашифрованы ключи «Подключений». Храните как пароль, в чат не присылайте."
+  if [ "$keep" -gt 0 ]; then
+    # shellcheck disable=SC2012
+    ls -1t "$BACKUP_DIR"/antoha-*.tar.gz 2>/dev/null | tail -n +$((keep + 1)) | xargs -r rm -f
+    ok "хранится последних: $keep"
+  fi
+}
+
+# restore_data АРХИВ СПРАШИВАТЬ(1/0): настройки, база и загрузки из архива. Сборку и запуск делает вызывающий.
+restore_data() {
+  local archive tmp secret rev tables users errs
+  archive="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+  tmp="$(mktemp -d)"
+  say "Читаю архив $(basename "$archive")"
+  tar -xzf "$archive" -C "$tmp" || { rm -rf "$tmp"; die "Архив не распаковался — файл повреждён или скопирован не до конца"; }
+  [ -f "$tmp/db.dump" ] && [ -f "$tmp/media.tar.gz" ] || { rm -rf "$tmp"; die "В архиве нет db.dump и media.tar.gz — это не архив local.sh backup"; }
+  # Архив Docker-версии (scripts/backup.sh) кладёт секреты в файл env — его тоже понимаем
+  local sfile="$tmp/secrets.env"
+  [ -f "$sfile" ] || sfile="$tmp/env"
+  secret="$(grep -m1 '^PAYLOAD_SECRET=' "$sfile" 2>/dev/null | cut -d= -f2-)"
+  rev="$(grep -m1 '^REVALIDATE_SECRET=' "$sfile" 2>/dev/null | cut -d= -f2-)"
+  [ "${#secret}" -ge 32 ] || { rm -rf "$tmp"; die "В архиве нет PAYLOAD_SECRET — без него ключи «Подключений» и входы в админку не заработают"; }
+  [ -f "$tmp/info.txt" ] && sed 's/^/  · /' "$tmp/info.txt"
+
+  if [ -f "$ENV_FILE" ]; then
+    load_env
+    if [ "$PAYLOAD_SECRET" != "$secret" ]; then
+      set_env PAYLOAD_SECRET "$secret"
+      ok "PAYLOAD_SECRET взят из архива (им зашифрованы ключи «Подключений»)"
+    fi
+  else
+    create_env "$secret"
+  fi
+  [ -n "$rev" ] && set_env REVALIDATE_SECRET "$rev"
+  load_env
+  ensure_db
+
+  tables="$(psql "$DATABASE_URL" -Atqc "select count(*) from pg_tables where schemaname = 'public'" 2>/dev/null || echo 0)"
+  if [ "${tables:-0}" -gt 0 ] && [ "${2:-1}" = 1 ]; then
+    say "В базе $DB_NAME уже есть данные — они и загрузки в $MEDIA_DIR будут ЗАМЕНЕНЫ данными из архива."
+    echo "  Сначала можно сделать бэкап текущих: ./scripts/local.sh backup"
+    read -r -p "Напишите «заменить», чтобы продолжить: " answer
+    [ "$answer" = "заменить" ] || { rm -rf "$tmp"; die "Отменено"; }
+  fi
+  stop >/dev/null
+
+  say "Восстанавливаю базу"
+  # Удаляем только объекты пользователя сайта в его базе; саму базу и другие базы не трогаем
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -qc 'DROP OWNED BY CURRENT_USER CASCADE' -c 'CREATE SCHEMA IF NOT EXISTS public' 2>/dev/null ||
+    { rm -rf "$tmp"; die "Не удалось очистить базу $DB_NAME"; }
+  if ! pg_restore --no-owner --no-privileges -d "$DATABASE_URL" "$tmp/db.dump" 2>"$tmp/restore.err"; then
+    # Безвредно: схема public уже есть / принадлежит postgres. Всё остальное — настоящая ошибка
+    errs="$(grep -E 'error:' "$tmp/restore.err" | grep -vE 'schema "?public"?|errors ignored on restore' || true)"
+    if [ -n "$errs" ]; then
+      cp "$tmp/restore.err" "$STATE/restore-errors.log"
+      rm -rf "$tmp"
+      die "pg_restore сообщил об ошибках (полностью — в $STATE/restore-errors.log):
+$(echo "$errs" | head -n 10)"
+    fi
+  fi
+  users="$(psql "$DATABASE_URL" -Atqc 'select count(*) from users' 2>/dev/null || echo '?')"
+  [ "$(psql "$DATABASE_URL" -Atqc "select to_regclass('public.payload_migrations') is not null" 2>/dev/null)" = t ] ||
+    { rm -rf "$tmp"; die "После восстановления в базе нет таблиц Payload — архив не от этого сайта?"; }
+  ok "база восстановлена: пользователей в админке — $users"
+
+  say "Восстанавливаю загрузки"
+  mkdir -p "$MEDIA_DIR"
+  find "$MEDIA_DIR" -mindepth 1 -delete
+  tar -xzf "$tmp/media.tar.gz" -C "$MEDIA_DIR"
+  ok "загрузки: $(find "$MEDIA_DIR" -type f | wc -l | tr -d ' ') файлов"
+  rm -rf "$tmp"
+}
+
+cmd_restore() {
+  local archive="${1:-}"
+  [ -f "$archive" ] || die "Укажите архив: ./scripts/local.sh restore .local/backups/antoha-….tar.gz"
+  need_node
+  need_postgres
+  restore_data "$archive" 1
+  "${PNPM[@]}" install --frozen-lockfile
+  say "Миграции базы (если код новее архива)"
+  "${PNPM[@]}" migrate
+  # Страницы прошлой сборки собраны со старыми данными — пересобираем
+  build
+  start
+  say "Восстановлено из $(basename "$archive")."
+}
+
+# ───────── Автозапуск и бэкапы по расписанию ─────────
+
+cmd_autostart() {
+  case "${1:-}" in
+    on)
+      need_node
+      load_env
+      [ -f .next/standalone/server.js ] || die "Нет сборки. Сначала: ./scripts/local.sh setup"
+      command -v systemctl >/dev/null || die "Нет systemd — автозапуск этим скриптом не настроить"
+      sysd show-environment >/dev/null 2>&1 ||
+        die "Не отвечает systemd вашего пользователя (systemctl --user). Зайдите по SSH заново (не через su/sudo -i) и повторите."
+      local me
+      me="$(id -un)"
+      if [ "$(loginctl show-user "$me" -P Linger 2>/dev/null)" != yes ]; then
+        say "  Чтобы сайт работал без вашего входа по SSH и поднимался после перезагрузки — одна команда sudo:"
+        sudo loginctl enable-linger "$me" || die "Не удалось включить linger для $me"
+      fi
+      ok "службы пользователя $me работают и без входа (linger)"
+      # Запущенное вручную останавливаем, дальше сервером и Caddy управляет systemd
+      stop >/dev/null
+      write_units
+      start
+      say "Автозапуск включён: сайт поднимется после перезагрузки и перезапустится при сбое."
+      echo "  Состояние: systemctl --user status $UNIT_SITE    Журнал: ./scripts/local.sh logs"
+      ;;
+    off)
+      need_node
+      load_env
+      if autostart_on; then
+        sysd disable --now "$UNIT_SITE" "$UNIT_CADDY" >/dev/null 2>&1 || true
+        rm -f "$UNIT_DIR/$UNIT_SITE" "$UNIT_DIR/$UNIT_CADDY"
+        sysd daemon-reload
+      fi
+      ok "автозапуск выключен"
+      start
+      ;;
+    *) die "./scripts/local.sh autostart on|off" ;;
+  esac
+}
+
+CRON_TAG="# antoha_site backup ($ROOT)"
+cmd_autobackup() {
+  command -v crontab >/dev/null || die "Нет cron (Ubuntu: sudo apt install cron)"
+  local current
+  current="$(crontab -l 2>/dev/null | grep -vF "$CRON_TAG" || true)"
+  case "${1:-}" in
+    on)
+      mkdir -p "$BACKUP_DIR"
+      printf '%s\n%s\n' "$current" "30 4 * * * $ROOT/scripts/local.sh backup --keep 14 >>$BACKUP_DIR/backup.log 2>&1 $CRON_TAG" |
+        sed '/^$/d' | crontab -
+      ok "ежедневный бэкап в 04:30 → $BACKUP_DIR (хранятся 14 последних, журнал backup.log)"
+      warn "архивы лежат на этом же сервере — раз в неделю копируйте свежий к себе (команда — в README)"
+      ;;
+    off)
+      printf '%s\n' "$current" | sed '/^$/d' | crontab -
+      ok "ежедневный бэкап выключен (архивы не удалены)"
+      ;;
+    *) die "./scripts/local.sh autobackup on|off" ;;
+  esac
 }
 
 cmd_seed() {
@@ -514,21 +871,31 @@ cmd_status() {
       warn "режим public, но HTTPS не запущен: ./scripts/local.sh start"
     fi
   fi
+  if autostart_on; then ok "автозапуск: включён (systemd --user)"; else warn "автозапуск: выключен (./scripts/local.sh autostart on)"; fi
+  local last
+  # shellcheck disable=SC2012
+  last="$(ls -1t "$BACKUP_DIR"/antoha-*.tar.gz 2>/dev/null | head -n 1)"
+  if [ -n "$last" ]; then ok "последний бэкап: $(basename "$last")"; else warn "бэкапов нет (./scripts/local.sh backup)"; fi
+  if command -v crontab >/dev/null && crontab -l 2>/dev/null | grep -qF "$CRON_TAG"; then ok "бэкап по расписанию: каждый день в 04:30"; fi
 }
 
 cmd_public() {
-  local host="" pub_port="" tls="${PUBLIC_TLS:-}" arg
+  local host="" pub_port="" tls="" www="" index="" arg
   for arg in "$@"; do
     case "$arg" in
       --system-caddy) tls=system ;;
       --own-caddy | --self-signed) tls=self ;;
-      *.*.*.*) host="$arg" ;;
-      *) pub_port="$arg" ;;
+      --www) www=1 ;;
+      --index) index=1 ;;
+      --*) die "Неизвестный ключ $arg" ;;
+      *) if [[ "$arg" =~ ^[0-9]+$ ]]; then pub_port="$arg"; else host="$arg"; fi ;;
     esac
   done
-  [[ "$host" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || die "Укажите IP-адрес компьютера: ./scripts/local.sh public 176.222.54.202 [--system-caddy]"
+  [ -n "$host" ] || die "Укажите адрес: ./scripts/local.sh public 176.222.54.202 [--system-caddy] или ./scripts/local.sh public antonvedet.ru"
   need_node
   load_env
+  is_ip "$host" || host="$(to_ascii_host "$host")"
+  is_ip "$host" || is_domain "$host" || die "«$host» — не IP-адрес и не домен"
   [ -n "$tls" ] || tls="${PUBLIC_TLS:-self}"
   need_postgres
   # Без администратора любой, кто первым откроет /admin снаружи, создаст себе учётку с полными правами
@@ -539,28 +906,60 @@ cmd_public() {
   Откройте ${SITE_URL}/admin на этом компьютере, создайте администратора и повторите команду."
   ok "в админке есть пользователи: $users"
 
-  pub_port="${pub_port:-${PUBLIC_PORT:-$LOCAL_PORT}}"
-  local node_port="$LOCAL_PORT" old_url="$SITE_URL"
-  [[ "$pub_port" =~ ^[0-9]+$ ]] && [ "$pub_port" -ge 1024 ] || die "Порт должен быть числом от 1024 (порты ниже требуют sudo)"
+  # Домен — только на стандартном 443 (иначе Let's Encrypt не проверит); IP — как раньше, порт по умолчанию прежний
+  if is_domain "$host"; then
+    pub_port="${pub_port:-443}"
+    [ "$pub_port" = 443 ] || die "Для домена — только порт 443 (адрес https://$host без номера порта)"
+    check_dns "$host"
+  else
+    pub_port="${pub_port:-${PUBLIC_PORT:-$LOCAL_PORT}}"
+  fi
+  local node_port="$LOCAL_PORT" old_url="$SITE_URL" http=""
+  [[ "$pub_port" =~ ^[0-9]+$ ]] && { [ "$pub_port" -ge 1024 ] || [ "$pub_port" = 443 ]; } ||
+    die "Порт — 443 или число от 1024"
   [ "$tls" = system ] || ensure_caddy
   stop >/dev/null
   # Снаружи остаётся прежний порт, а сам сайт переезжает на соседний внутренний — только 127.0.0.1
   [ "$node_port" = "$pub_port" ] && node_port="$(free_port $((pub_port + 1)))"
+  [ "$node_port" -ge 1024 ] || node_port="$(free_port "$DEFAULT_PORT")"
   # В режиме system порт снаружи держит системный Caddy (если блок уже добавлен) — это нормально
   if [ "$tls" != system ]; then
-    port_free "$pub_port" 0.0.0.0 || die "Порт $pub_port занят другой программой (проверить: ss -tlnp | grep :$pub_port)"
+    port_free "$pub_port" 0.0.0.0 || die "Порт $pub_port занят другой программой (проверить: sudo ss -tlnp | grep :$pub_port).
+  Если это системный Caddy — ./scripts/local.sh public $host --system-caddy"
+    if [ "$pub_port" = 443 ]; then
+      if port_free 80 0.0.0.0; then http=1; else warn "порт 80 занят — без перенаправления http → https (сертификат получим через 443)"; fi
+    fi
   fi
 
   set_env LOCAL_PORT "$node_port"
   set_env PUBLIC_HOST "$host"
   set_env PUBLIC_PORT "$pub_port"
   set_env PUBLIC_TLS "$tls"
-  set_env SITE_URL "https://$host:$pub_port"
+  if [ -n "$http" ]; then set_env PUBLIC_HTTP 1; else unset_env PUBLIC_HTTP; fi
+  if [ -n "$www" ]; then set_env PUBLIC_WWW 1; else unset_env PUBLIC_WWW; fi
+  if [ -n "$index" ]; then set_env PUBLIC_INDEX 1; else unset_env PUBLIC_INDEX; fi
+  unset PUBLIC_HTTP PUBLIC_WWW PUBLIC_INDEX
+  if [ "$pub_port" = 443 ]; then set_env SITE_URL "https://$host"; else set_env SITE_URL "https://$host:$pub_port"; fi
   load_env
   # Адрес сайта зашит в сборку (ссылки, canonical, Secure-cookie админки): пересобираем, только если он изменился
   if [ "$old_url" != "$SITE_URL" ] || [ ! -f .next/standalone/server.js ]; then build; else ok "адрес сайта не изменился — сборка прежняя"; fi
+  refresh_units
   start
   public_hints
+}
+
+# Домен должен указывать на этот сервер, иначе Let's Encrypt откажет (Caddy будет повторять попытки сам)
+check_dns() {
+  local resolved mine
+  resolved="$(getent ahostsv4 "$1" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ' || true)"
+  mine="$(ip -4 -o addr show 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | tr '\n' ' ' || true)"
+  if [ -z "$resolved" ]; then
+    warn "у $1 пока нет A-записи — сертификат выпустится, когда DNS заработает (у регистратора: A $1 → IP этого сервера)"
+  elif ! printf ' %s ' "$mine" | grep -qE " ($(echo "$resolved" | sed 's/ *$//; s/ /|/g; s/\./\\./g')) "; then
+    warn "$1 указывает на $resolved, а на сетевой карте сервера: $mine. Если $resolved — внешний IP из панели хостинга (сервер за NAT), всё в порядке; иначе исправьте A-запись у регистратора"
+  else
+    ok "DNS: $1 → $resolved"
+  fi
 }
 
 # Какой сертификат сейчас отдаёт внешний адрес (подключаемся к нему с этого же компьютера)
@@ -586,10 +985,18 @@ public_hints() {
     echo
     echo "    Не прошла проверка — вернуть как было: sudo cp /etc/caddy/Caddyfile.bak-antoha /etc/caddy/Caddyfile"
   else
-    echo "  • Сертификат свой, поэтому браузер один раз предупредит «Подключение не защищено» → «Дополнительно» → «Перейти»."
-    echo "    Без предупреждения: если на порту 80/443 уже есть Caddy с сертификатом на этот IP — ./scripts/local.sh public $PUBLIC_HOST --system-caddy"
+    if [ "$PUBLIC_PORT" = 443 ]; then
+      echo "  • Сертификат Let's Encrypt Caddy получает сам (первый раз — до минуты; журнал: $CADDY_LOG)."
+    else
+      echo "  • Сертификат свой, поэтому браузер один раз предупредит «Подключение не защищено» → «Дополнительно» → «Перейти»."
+      echo "    Без предупреждения: порт 443 (./scripts/local.sh public $PUBLIC_HOST 443) или системный Caddy (--system-caddy)"
+    fi
   fi
-  echo "  • Поисковики сайт по этому адресу не индексируют (X-Robots-Tag: noindex)."
+  if [ "${PUBLIC_INDEX:-}" = 1 ]; then
+    echo "  • Поисковикам открыто. Проверьте ещё «Настройки сайта → Сайт и SEO → Разрешить индексировать»."
+  else
+    echo "  • Поисковики сайт не индексируют (X-Robots-Tag: noindex). Открыть при запуске: та же команда с --index."
+  fi
   if command -v ip >/dev/null && ! ip -4 -o addr show 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | grep -qx "$PUBLIC_HOST"; then
     local lan
     lan="$(ip -4 -o route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}' || true)"
@@ -597,7 +1004,11 @@ public_hints() {
     echo "    На роутере нужен проброс порта: TCP $PUBLIC_PORT → ${lan:-этот компьютер}:$PUBLIC_PORT."
   fi
   if command -v ufw >/dev/null && systemctl is-active --quiet ufw 2>/dev/null; then
-    warn "если включён брандмауэр ufw — разрешите порт: sudo ufw allow $PUBLIC_PORT/tcp"
+    if [ "$PUBLIC_PORT" = 443 ]; then
+      warn "если включён брандмауэр ufw — разрешите порты: sudo ufw allow 80,443/tcp"
+    else
+      warn "если включён брандмауэр ufw — разрешите порт: sudo ufw allow $PUBLIC_PORT/tcp"
+    fi
   fi
   echo "  • Проверьте с телефона через мобильный интернет (не Wi-Fi): $SITE_URL"
   echo "  • Закрыть доступ снаружи: ./scripts/local.sh private"
@@ -616,14 +1027,19 @@ cmd_private() {
   fi
   stop >/dev/null
   local port="$PUBLIC_PORT"
+  [ "$port" -ge 1024 ] || port="$LOCAL_PORT" # с 443 сайт возвращается на свой внутренний порт
   set_env LOCAL_PORT "$port"
   set_env SITE_URL "http://127.0.0.1:$port"
   unset_env PUBLIC_HOST
   unset_env PUBLIC_PORT
   unset_env PUBLIC_TLS
-  unset PUBLIC_HOST PUBLIC_PORT PUBLIC_TLS
+  unset_env PUBLIC_HTTP
+  unset_env PUBLIC_WWW
+  unset_env PUBLIC_INDEX
+  unset PUBLIC_HOST PUBLIC_PORT PUBLIC_TLS PUBLIC_HTTP PUBLIC_WWW PUBLIC_INDEX
   load_env
   build
+  refresh_units
   start
   say "Доступ снаружи закрыт. Сайт: $SITE_URL"
 }
@@ -646,7 +1062,7 @@ cmd_reset() {
 }
 
 case "${1:-}" in
-  setup) cmd_setup ;;
+  setup) shift && cmd_setup "$@" ;;
   start) need_node && start ;;
   stop) stop ;;
   status) cmd_status ;;
@@ -656,5 +1072,9 @@ case "${1:-}" in
   reset) cmd_reset ;;
   public) shift && cmd_public "$@" ;;
   private) cmd_private ;;
-  *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' ;;
+  backup) shift && cmd_backup "$@" ;;
+  restore) shift && cmd_restore "$@" ;;
+  autostart) shift && cmd_autostart "$@" ;;
+  autobackup) shift && cmd_autobackup "$@" ;;
+  *) sed -n '2,/^# Изоляция/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//' ;;
 esac
