@@ -117,6 +117,8 @@ export default buildConfig({
     importMap: { baseDir: path.resolve(dirname) },
     meta: { titleSuffix: ' — админка сайта' },
     avatar: 'default', // без запросов к gravatar.com
+    // Даты в списках и шапке документа — по-русски, 24 часа (вместо «5:32 ПП»)
+    dateFormat: 'd MMMM yyyy, HH:mm',
     components: {
       graphics: {
         Logo: '@/components/admin/Brand#AdminLogo',

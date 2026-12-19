@@ -131,6 +131,26 @@ pnpm dev                # http://localhost:3000 и /admin
 
 Стартовое наполнение под v4 (главная из блоков, шапка, подвал, форма, услуги, клиенты без согласия на показ): `pnpm seed:v4`. Повторный запуск безопасен.
 
+## Проверка (этап 7)
+
+```bash
+pnpm typecheck && pnpm lint && pnpm build
+pnpm exec playwright install chromium   # один раз; или свой Chrome: CHROME_PATH=/путь/к/chrome
+pnpm dev                                # в другом окне (или собранный сервер)
+pnpm test:e2e                           # отчёт: e2e/report/index.html
+```
+
+Тесты (`e2e/`) меняют данные и сами возвращают их назад, поэтому по умолчанию работают только с localhost; для тестового сервера — `E2E_BASE_URL=https://… E2E_ALLOW_REMOTE=1`. Администратор для тестов — `E2E_EMAIL` / `E2E_PASSWORD` (на пустой базе заводится сам).
+
+- `public` — каждая страница из sitemap: 200, один H1, уникальные title и description, canonical, JSON-LD, без «[ЗАПОЛНИТЬ]» и горизонтальной прокрутки; 404; robots, sitemap, карточки соцсетей.
+- `lead` — форма: ошибки, сохранение заявки с согласием (текст и время), ловушка для ботов.
+- `admin` — правка текста, «Скрыть» и «Сдвинуть вверх» в админке → результат на сайте.
+- `redirects` — 301 с сохранением UTM, запрет служебных адресов, авто-редирект при смене адреса.
+- `a11y` — axe (WCAG 2.1 AA) на ключевых страницах, «к содержимому», видимый фокус, мобильное меню с клавиатуры.
+- `editor-tasks` — тест «без программиста»: 10 типовых правок только через интерфейс админки; шаги — в `e2e/editor-tasks-report.json`.
+
+Собранный сервер локально (`node .next/standalone/server.js`) после пересборки отдаёт кэш старых страниц из `.next/standalone/.next/server/route-cache` — удалите эту папку. В Docker такого нет: `.next` не хранится между выкладками.
+
 ## Структура
 
 ```
@@ -152,6 +172,7 @@ src/
   proxy.ts            редиректы из админки (Next 16: бывший middleware)
   app/(frontend)/og/  карточки для соцсетей из заголовка страницы
   migrations/         миграции базы
+e2e/                  сквозные тесты Playwright (pnpm test:e2e)
 scripts/              backup, restore, move-to-new-vps, deploy
 docker-compose.yml    db (Postgres 16) + app + caddy (HTTPS)
 ```

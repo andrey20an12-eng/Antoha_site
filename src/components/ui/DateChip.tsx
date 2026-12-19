@@ -5,23 +5,28 @@ type Props = {
   stateLabel: string
   state: DateState
   selected?: boolean
-  ariaLabel: string
+  /** Невидимое уточнение для экранного диктора: «суббота, 26 декабря» */
+  hint?: string
   onClick?: () => void
 }
 
 /** Чип даты: «27 дек · свободно». Состояние — в data-state, выбор — в aria-pressed. */
-export function DateChip({ day, stateLabel, state, selected, ariaLabel, onClick }: Props) {
+/**
+ * Доступное имя начинается с видимого текста («26 дек. Свободна»), уточнение — невидимым хвостом:
+ * голосовое управление «нажми 26 дек» работает (WCAG 2.5.3 «Подпись в имени»).
+ */
+export function DateChip({ day, stateLabel, state, selected, hint, onClick }: Props) {
   return (
     <button
       type="button"
       className="chip"
       data-state={state}
       aria-pressed={selected ?? false}
-      aria-label={ariaLabel}
       onClick={onClick}
     >
       <span className="chip__day">{day}</span>
       <span className="mono chip__state">{stateLabel}</span>
+      {hint && <span className="visually-hidden">, {hint}</span>}
     </button>
   )
 }

@@ -263,7 +263,15 @@ async function upsertContent(payload: Payload) {
       payload,
       'events',
       ev.slug as string,
-      { ...ev, showOnHome: false, eventStatus: 'scheduled', endsAt: seo?.endsAt, ...meta(seo) },
+      {
+        ...ev,
+        showOnHome: false,
+        eventStatus: 'scheduled',
+        endsAt: seo?.endsAt,
+        startsAt_tz: 'Asia/Yekaterinburg',
+        endsAt_tz: 'Asia/Yekaterinburg',
+        ...meta(seo),
+      },
       true,
     )
   }

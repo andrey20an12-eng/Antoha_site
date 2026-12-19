@@ -7,12 +7,17 @@ import { eventTypeOptions } from '../fields/options'
 import { slugField } from '../fields/slug'
 import { GROUP_CONTENT, GROUP_LEADS } from '../groups'
 import { revalidateHooks } from '../hooks/revalidate'
+import { cleanupEmptyDrafts } from '../hooks/drafts'
 import { seoHooks } from '../hooks/seo'
+
+/** Время событий — всегда по Челябинску, кто бы ни открыл админку (иначе из Амстердама 18:00 видно как 14:00) */
+const CHELYABINSK = { label: 'Челябинск (UTC+5)', value: 'Asia/Yekaterinburg' }
+const chelyabinskTime = { defaultTimezone: CHELYABINSK.value, supportedTimezones: [CHELYABINSK], required: true }
 
 /** Для всего, у чего есть свой адрес: сброс кэша + редирект при смене адреса + IndexNow */
 const pageHooks = {
   beforeChange: seoHooks.beforeChange,
-  afterChange: [...revalidateHooks.afterChange, ...seoHooks.afterChange],
+  afterChange: [...revalidateHooks.afterChange, ...seoHooks.afterChange, cleanupEmptyDrafts],
   afterDelete: revalidateHooks.afterDelete,
 }
 
@@ -227,15 +232,17 @@ export const Events: CollectionConfig = {
       name: 'startsAt',
       label: 'Дата и время начала',
       type: 'date',
+      timezone: chelyabinskTime,
       required: true,
-      admin: { date: { pickerAppearance: 'dayAndTime', displayFormat: 'd MMMM yyyy, HH:mm' } },
+      admin: { date: { pickerAppearance: 'dayAndTime', displayFormat: 'd MMMM yyyy, HH:mm', timeFormat: 'HH:mm', timeIntervals: 15 } },
     },
     {
       name: 'endsAt',
       label: 'Окончание',
       type: 'date',
+      timezone: chelyabinskTime,
       admin: {
-        date: { pickerAppearance: 'dayAndTime', displayFormat: 'd MMMM yyyy, HH:mm' },
+        date: { pickerAppearance: 'dayAndTime', displayFormat: 'd MMMM yyyy, HH:mm', timeFormat: 'HH:mm', timeIntervals: 15 },
         description: 'Необязательно. Нужно Яндексу и Google для карточки события.',
       },
     },
