@@ -3,14 +3,25 @@ import { expect, test } from '@playwright/test'
 import { adminApi, unique } from './helpers'
 
 test.describe('Заявка', () => {
-  // Тестовые заявки удаляем, даже если тест упал на середине
-  test.afterAll(async ({ baseURL }) => {
+  // За Caddy (scripts/local.sh public, сервер) IP берётся из X-Real-IP и подставить его нельзя, а тесты
+  // отправляют форму 4 раза с одного адреса. Поэтому на время тестов поднимаем лимит антиспама и возвращаем прежний.
+  let prevLimit: number | undefined
+  test.beforeAll(async ({ baseURL }) => {
     const api = await adminApi(baseURL!)
-    await api.delete(`/api/leads?${encodeURI('where[name][like]=E2E')}`)
+    prevLimit = ((await (await api.get('/api/globals/integrations?depth=0')).json()) as { rateLimit?: number }).rateLimit
+    expect((await api.post('/api/globals/integrations', { data: { rateLimit: 50 } })).ok(), 'лимит антиспама на время тестов').toBeTruthy()
     await api.dispose()
   })
 
-  // Свой IP на каждый прогон: антиспам считает заявки по адресу
+  // Тестовые заявки удаляем, даже если тест упал на середине; лимит антиспама — как был
+  test.afterAll(async ({ baseURL }) => {
+    const api = await adminApi(baseURL!)
+    await api.delete(`/api/leads?${encodeURI('where[name][like]=E2E')}`)
+    await api.post('/api/globals/integrations', { data: { rateLimit: prevLimit ?? 3 } })
+    await api.dispose()
+  })
+
+  // Напрямую к Node (без Caddy) — свой IP на каждый прогон: антиспам считает заявки по адресу
   test.use({ extraHTTPHeaders: { 'X-Forwarded-For': `10.${Date.now() % 250}.${Math.floor(Math.random() * 250)}.7` } })
 
   test('пустая форма показывает ошибки, заполненная — сохраняется в «Заявки»', async ({ page, baseURL }) => {
