@@ -11,6 +11,7 @@ import { getCaptchaKey, getEvent, getPastEvents, getSettings, getUpcomingEvents 
 import { dateTime } from '@/lib/dates'
 import { baseNodes, breadcrumbNode, eventNode, graph } from '@/lib/schema'
 import { buildMetadata } from '@/lib/seo'
+import { caps } from '@/lib/caps'
 
 export const revalidate = 3600
 export const dynamicParams = true
@@ -56,7 +57,7 @@ export default async function EventPage({ params }: Props) {
         <Mono tone={isPast ? 'muted' : 'accent'} dot={isPast ? undefined : 'live'}>
           {[dateTime(e.startsAt), e.venue, e.price].filter(Boolean).join(' · ')}
         </Mono>
-        <h1 className="t-display rise">{e.title}</h1>
+        <h1 className="t-display rise">{caps(e.title)}</h1>
         {e.excerpt && <p className="t-lead rise rise--2">{e.excerpt}</p>}
         {!isPast && e.registrationUrl && (
           <div>
@@ -85,7 +86,7 @@ export default async function EventPage({ params }: Props) {
       {!isPast && !e.registrationUrl && (
         <section id="date" className="pad section">
           <div className="haze">
-            {a.formTitle && <h2 className="t-display" style={{ marginBottom: 40 }}>{a.formTitle}</h2>}
+            {a.formTitle && <h2 className="t-display" style={{ marginBottom: 40 }}>{caps(a.formTitle)}</h2>}
             <div style={{ maxWidth: 720 }}>
               <LeadForm
                 config={{ ...s.form, eventTypeShow: false, messageShow: true }}

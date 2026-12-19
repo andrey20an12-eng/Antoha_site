@@ -14,6 +14,7 @@ import { resolveLink } from '@/lib/links'
 import type { Package, Review } from '@/payload-types'
 
 import type { BlockCtx, BlockOf } from './types'
+import { caps } from '@/lib/caps'
 
 // Те же подписи, что в админке у поля «Где оставлен»
 const sourceLabel: Record<string, string> = {
@@ -30,15 +31,17 @@ const obj = <T,>(v: unknown): T | null => (v && typeof v === 'object' ? (v as T)
 /* ───────── Первый экран с фото (посадочные) ───────── */
 export function Hero({ b, ctx }: { b: BlockOf<'hero'>; ctx: BlockCtx }) {
   const H = ctx.first ? 'h1' : 'h2'
+  const hasImage = Boolean(asMedia(b.image))
   return (
-    <section id={b.anchor || undefined} className="hero-p pad section">
+    // Нет фото — нет пустой рамки: текст на всю ширину (подсказка про фото — только в предпросмотре)
+    <section id={b.anchor || undefined} className={`hero-p pad section${hasImage || ctx.draft ? '' : ' hero-p--solo'}`}>
       <div className="hero-p__text rise">
         {b.eyebrow && (
           <Mono dot className="hero-p__eyebrow">
             {b.eyebrow}
           </Mono>
         )}
-        <H className="t-display">{b.heading}</H>
+        <H className="t-display">{caps(b.heading)}</H>
         {b.subheading && (
           <p className="t-lead">
             <CodeText text={b.subheading} words={ctx.words} />
@@ -46,15 +49,17 @@ export function Hero({ b, ctx }: { b: BlockOf<'hero'>; ctx: BlockCtx }) {
         )}
         <Button link={resolveLink(b.primary, ctx.settings)} variant="accent" size="lg" />
       </div>
-      <div className="frame frame--4x5 hero-p__media rise rise--2">
-        {asMedia(b.image) ? (
-          <MediaImg media={b.image} fill priority sizes="(max-width: 720px) 100vw, 40vw" />
-        ) : (
-          <Placeholder draft={ctx.draft} inFrame>
-            ч/б фото с этого формата, вертикальное
-          </Placeholder>
-        )}
-      </div>
+      {(hasImage || ctx.draft) && (
+        <div className="frame frame--4x5 hero-p__media rise rise--2">
+          {hasImage ? (
+            <MediaImg media={b.image} fill priority sizes="(max-width: 720px) 100vw, 40vw" />
+          ) : (
+            <Placeholder draft={ctx.draft} inFrame>
+              ч/б фото с этого формата, вертикальное
+            </Placeholder>
+          )}
+        </div>
+      )}
     </section>
   )
 }
@@ -66,7 +71,7 @@ export function Pains({ b, ctx }: { b: BlockOf<'pains'>; ctx: BlockCtx }) {
   return (
     <section id={b.anchor || undefined} className="pad section">
       <SectionHead label={b.label} />
-      {b.heading && <h2 className="t-format reveal section__title">{b.heading}</h2>}
+      {b.heading && <h2 className="t-format reveal section__title">{caps(b.heading)}</h2>}
       <ol className="pains">
         {items.map((it, i) => (
           <li key={it.id ?? i} className="pains__item">
@@ -91,7 +96,7 @@ export function Content({ b }: { b: BlockOf<'content'>; ctx: BlockCtx }) {
     <section id={b.anchor || undefined} className="pad section content">
       <SectionHead label={b.label} />
       <div className="content__grid">
-        {b.heading && <h2 className="t-format reveal">{b.heading}</h2>}
+        {b.heading && <h2 className="t-format reveal">{caps(b.heading)}</h2>}
         {b.body && <RichText data={b.body} className="prose" />}
       </div>
     </section>
@@ -103,7 +108,7 @@ export function Video({ b }: { b: BlockOf<'video'>; ctx: BlockCtx }) {
   return (
     <section id={b.anchor || undefined} className="pad section">
       <SectionHead label={b.label} />
-      {b.heading && <h2 className="t-format reveal section__title">{b.heading}</h2>}
+      {b.heading && <h2 className="t-format reveal section__title">{caps(b.heading)}</h2>}
       <VideoEmbed url={b.url} poster={asMedia(b.poster)?.url} title={b.caption || b.heading} />
       {b.caption && <p className="mono mono--muted" style={{ marginTop: 14 }}>{b.caption}</p>}
     </section>
@@ -120,7 +125,7 @@ export async function Reviews({ b, ctx }: { b: BlockOf<'reviews'>; ctx: BlockCtx
   return (
     <section id={b.anchor || undefined} className="pad section">
       <SectionHead label={b.label} />
-      {b.heading && <h2 className="t-format reveal section__title">{b.heading}</h2>}
+      {b.heading && <h2 className="t-format reveal section__title">{caps(b.heading)}</h2>}
       <div className="reviews">
         {list.map((r) => (
           <figure key={r.id} className="reviews__item">
@@ -156,7 +161,7 @@ export async function Packages({ b, ctx }: { b: BlockOf<'packages'>; ctx: BlockC
   return (
     <section id={b.anchor || undefined} className="pad section">
       <SectionHead label={b.label} />
-      {b.heading && <h2 className="t-format reveal section__title">{b.heading}</h2>}
+      {b.heading && <h2 className="t-format reveal section__title">{caps(b.heading)}</h2>}
       <div className="packages">
         {list.map((p) => (
           <article key={p.id} className={`packages__item${p.highlighted ? ' is-hl' : ''}`}>
@@ -187,7 +192,7 @@ export function Faq({ b, ctx }: { b: BlockOf<'faq'>; ctx: BlockCtx }) {
   return (
     <section id={b.anchor || undefined} className="pad section">
       <SectionHead label={b.label} />
-      {b.heading && <h2 className="t-format reveal section__title">{b.heading}</h2>}
+      {b.heading && <h2 className="t-format reveal section__title">{caps(b.heading)}</h2>}
       <div className="faq">
         {items.map((it, i) => (
           <details key={it.id ?? i} className="faq__item">
@@ -214,7 +219,7 @@ export async function Cta({ b, ctx }: { b: BlockOf<'cta'>; ctx: BlockCtx }) {
     <section id={b.anchor || undefined} className="pad section">
       <div className={`cta${b.showForm ? ' cta--form' : ''}`}>
         <div className="stack" style={{ gap: 24 }}>
-          <h2 className="t-display reveal">{b.heading}</h2>
+          <h2 className="t-display reveal">{caps(b.heading)}</h2>
           {b.text && (
             <p className="t-lead">
               <CodeText text={b.text} words={ctx.words} />

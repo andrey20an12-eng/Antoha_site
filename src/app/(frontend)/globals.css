@@ -27,8 +27,8 @@
   --font-mono: var(--font-mono-cyr), var(--font-mono-lat), ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
   /* шкала */
-  --fs-hero: clamp(64px, 12.6vw, 184px);
-  --fs-display: clamp(56px, 9.4vw, 140px);
+  --fs-hero: clamp(60px, 11.6vw, 172px); /* «ЧУВСТВУЮ ЗАЛ» — одной строкой на компьютере */
+  --fs-display: clamp(52px, 8.4vw, 124px);
   --fs-format: clamp(48px, 8.4vw, 124px);
   --fs-statement: clamp(30px, 3.9vw, 56px);
   --fs-quote: clamp(24px, 2.4vw, 34px);
@@ -55,9 +55,10 @@
 
 @media (max-width: 720px) {
   :root {
-    --fs-hero: min(76px, 16.5vw); /* «ЧУВСТВУЮ» должно влезать в 358 px */
-    --fs-display: 52px;
-    --fs-format: 36px;
+    --fs-hero: min(72px, 15.4vw); /* «ЧУВСТВУЮ» целиком влезает и в 320 px */
+    /* Длинные слова («КОРПОРАТИВ») должны влезать и в 320 px */
+    --fs-display: min(52px, 12.8vw);
+    --fs-format: min(36px, 8.6vw);
     --fs-statement: 28px;
     --fs-quote: 24px;
     --fs-marquee: 30px;
@@ -226,30 +227,43 @@ ul {
 
 .t-hero {
   font-size: var(--fs-hero);
-  line-height: 0.82;
+  /* Заглавные 0.73 em + хвосты Д, Щ, Ц 0.18 em: при 0.94 строки не врезаются друг в друга */
+  line-height: 0.94;
   font-weight: 900;
-  letter-spacing: -0.06em;
+  /* Плотно, но буквы касаются, а не наезжают */
+  letter-spacing: -0.04em;
   text-transform: uppercase;
 }
 @media (max-width: 720px) {
   .t-hero {
-    line-height: 0.8;
+    line-height: 0.94;
   }
 }
 
 .t-display {
   font-size: var(--fs-display);
-  line-height: 0.84;
+  /* 1.0: хвост Д не задевает точки Ё и кратку Й строкой ниже («ДИДЖЕЙ / СЪЁМКА») */
+  line-height: 1;
   font-weight: 900;
-  letter-spacing: -0.06em;
+  letter-spacing: -0.035em;
   text-transform: uppercase;
+}
+/* Страховка: если в админке впишут слово, которое не влезает даже в телефон, оно перенесётся, а не уйдёт за край */
+.t-hero,
+.t-display,
+.t-format {
+  overflow-wrap: break-word;
+  /* Строки примерно равной длины — без одинокого слова в конце */
+  text-wrap: balance;
+  /* Плотная разрядка съедает пробелы («ЛИВАША») — возвращаем словам воздух */
+  word-spacing: 0.1em;
 }
 
 .t-format {
   font-size: var(--fs-format);
   line-height: 1;
   font-weight: 800;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.035em;
   text-transform: uppercase;
 }
 
@@ -1089,7 +1103,7 @@ textarea.field__input {
   font-size: 40px;
   line-height: 1;
   font-weight: 800;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.035em;
   text-transform: uppercase;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -1305,7 +1319,7 @@ textarea.field__input {
 .toast strong {
   font-size: 28px;
   font-weight: 900;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.035em;
   text-transform: uppercase;
 }
 .toast p {
@@ -1379,12 +1393,19 @@ textarea.field__input {
     transform: translateY(40px);
   }
 }
+@keyframes reveal {
+  from {
+    opacity: 0.35;
+    transform: translateY(40px);
+  }
+}
 
 /* Остальные заголовки — при прокрутке, на CSS (scroll-driven animations), без библиотек.
    Браузер без поддержки просто показывает текст сразу. */
 @supports (animation-timeline: view()) {
   .reveal {
-    animation: rise linear both;
+    /* Не из полной прозрачности: заголовок, попавший в первый экран, виден сразу (и для LCP тоже) */
+    animation: reveal linear both;
     animation-timeline: view();
     animation-range: entry 0% entry 60%;
   }
@@ -1525,7 +1546,7 @@ textarea.field__input {
   .hero-v {
     padding-top: 12px;
     gap: 20px;
-    padding-bottom: 104px;
+    padding-bottom: 64px;
   }
   .hero-v__title {
     gap: 14px;
@@ -1997,4 +2018,66 @@ textarea.field__input {
   .list-row:hover .list-row__title {
     transform: none;
   }
+}
+
+/* ───────── «Шкала зала» — пока нет видео первого экрана ───────── */
+.hero-v__frame:has(.meter) {
+  background: var(--haze);
+}
+.meter {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.1%;
+  padding: 0 6%;
+}
+.meter__bar {
+  flex: 1;
+  height: calc(var(--h) * 64%);
+  min-height: 6px;
+  border-radius: 999px;
+  background: var(--ink);
+  transform-origin: center;
+  /* Рядом с курсором столбик вырастает; переход мягкий, без рывков */
+  scale: 1 calc(1 + var(--boost, 0) * 0.55);
+  transition:
+    scale 0.45s var(--ease),
+    background-color var(--mid);
+}
+.meter__bar[data-peak] {
+  background: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .meter__bar {
+    animation: meter-breathe 2.4s ease-in-out infinite alternate;
+    animation-delay: calc(var(--i) * -0.17s);
+  }
+}
+@keyframes meter-breathe {
+  from {
+    transform: scaleY(0.72);
+  }
+  to {
+    transform: scaleY(1.06);
+  }
+}
+@media (max-width: 720px) {
+  /* На телефоне без видео рамка ниже: шкала — акцент, а не пол-экрана пустоты */
+  .hero-v__frame:has(.meter) {
+    aspect-ratio: 16 / 10;
+  }
+  .meter {
+    padding: 0 5%;
+    gap: 1%;
+  }
+}
+
+/* ───────── Первый экран посадочной без фото ───────── */
+.hero-p--solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+.hero-p--solo .hero-p__text {
+  max-width: none;
 }
