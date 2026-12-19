@@ -11,6 +11,7 @@
 #   ./scripts/local.sh reset    удалить базу и файлы ЭТОГО сайта (спросит подтверждение)
 #
 #   ./scripts/local.sh public 176.222.54.202   открыть сайт снаружи: https://176.222.54.202:3010
+#        … --system-caddy                       HTTPS через уже работающий системный Caddy (его сертификат на этот IP)
 #   ./scripts/local.sh private                  вернуть только http://127.0.0.1:3010
 #
 # Изоляция:
@@ -260,7 +261,7 @@ $(tail -n 15 "$LOG_FILE")"
     # Первый запрос применил миграции, теперь пересобираем страницы с данными из базы
     node -e 'fetch(process.argv[1],{method:"POST"}).catch(()=>{})' "$node_url/revalidate?secret=$REVALIDATE_SECRET"
   fi
-  [ -n "${PUBLIC_HOST:-}" ] && start_caddy
+  if [ -n "${PUBLIC_HOST:-}" ] && [ "${PUBLIC_TLS:-self}" != system ]; then start_caddy; fi
   ok "сайт: $SITE_URL   админка: $SITE_URL/admin"
 }
 
@@ -312,18 +313,16 @@ write_caddyfile() {
 {
 	admin off
 	persist_config off
-	# Без порта 80 и перенаправлений: слушаем только $PUBLIC_PORT
+	# Без перенаправлений с порта 80: снаружи слушаем только $PUBLIC_PORT
 	auto_https disable_redirects
-	# Сертификат свой (локальный центр Caddy в .local/caddy): Let's Encrypt для IP проверяет только порты 80/443.
 	# В систему корневой сертификат не ставим
-	local_certs
 	skip_install_trust
 	servers {
 		protocols h1 h2
 	}
 }
 
-https://$PUBLIC_HOST:$PUBLIC_PORT, https://127.0.0.1:$PUBLIC_PORT {
+(site) {
 	encode zstd gzip
 	header {
 		# Это не боевой адрес: закрыто от поисковиков, чтобы не было дублей будущего домена
@@ -343,6 +342,55 @@ https://$PUBLIC_HOST:$PUBLIC_PORT, https://127.0.0.1:$PUBLIC_PORT {
 		header_up X-Real-IP {remote_host}
 	}
 }
+
+https://$PUBLIC_HOST:$PUBLIC_PORT {
+	# Свой сертификат (локальный центр Caddy в .local/caddy): Let's Encrypt для IP проверяет только порты 80/443
+	tls internal
+	import site
+}
+
+# С самого компьютера — всегда свой сертификат
+https://127.0.0.1:$PUBLIC_PORT {
+	tls internal
+	import site
+}
+EOF
+}
+
+# Режим --system-caddy: HTTPS даёт уже работающий системный Caddy (порты 80/443 другого проекта).
+# Если у него есть сертификат Let's Encrypt на этот IP, блок на порту $PUBLIC_PORT берёт ТОТ ЖЕ сертификат —
+# новый не запрашивается, проверки на порту 80 и сайты другого проекта не меняются.
+SYSTEM_BLOCK="$STATE/system-caddy-block.caddy"
+write_system_block() {
+  cat >"$SYSTEM_BLOCK" <<EOF
+
+# ── Сайт Антона Лешко (antoha_site, scripts/local.sh public --system-caddy). Убрать — удалить этот блок ──
+$PUBLIC_HOST:$PUBLIC_PORT {
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+	encode zstd gzip
+	header {
+		# Не боевой адрес: закрыто от поисковиков
+		X-Robots-Tag "noindex, nofollow"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+		-X-Powered-By
+	}
+	@antoha_static path /_next/static/*
+	header @antoha_static Cache-Control "public, max-age=31536000, immutable"
+	request_body {
+		max_size 60MB
+	}
+	reverse_proxy 127.0.0.1:$LOCAL_PORT {
+		# Настоящий IP посетителя для антиспама формы
+		header_up X-Real-IP {remote_host}
+	}
+}
+# ── конец блока antoha_site ──
 EOF
 }
 
@@ -456,15 +504,32 @@ cmd_status() {
   load_env
   if running; then ok "сайт работает (PID $(server_pid)), внутри: http://127.0.0.1:$LOCAL_PORT"; else warn "остановлен. Запуск: ./scripts/local.sh start"; fi
   if [ -n "${PUBLIC_HOST:-}" ]; then
-    if caddy_alive; then ok "снаружи: $SITE_URL (HTTPS — Caddy, PID $(caddy_pid))"; else warn "режим public, но HTTPS не запущен: ./scripts/local.sh start"; fi
+    if [ "${PUBLIC_TLS:-self}" = system ]; then
+      ok "снаружи: $SITE_URL (HTTPS — системный Caddy)"
+      ok "сертификат: $(cert_info)"
+    elif caddy_alive; then
+      ok "снаружи: $SITE_URL (HTTPS — Caddy, PID $(caddy_pid))"
+      ok "сертификат: $(cert_info)"
+    else
+      warn "режим public, но HTTPS не запущен: ./scripts/local.sh start"
+    fi
   fi
 }
 
 cmd_public() {
-  local host="${1:-}"
-  [[ "$host" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || die "Укажите IP-адрес компьютера: ./scripts/local.sh public 176.222.54.202"
+  local host="" pub_port="" tls="${PUBLIC_TLS:-}" arg
+  for arg in "$@"; do
+    case "$arg" in
+      --system-caddy) tls=system ;;
+      --own-caddy | --self-signed) tls=self ;;
+      *.*.*.*) host="$arg" ;;
+      *) pub_port="$arg" ;;
+    esac
+  done
+  [[ "$host" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || die "Укажите IP-адрес компьютера: ./scripts/local.sh public 176.222.54.202 [--system-caddy]"
   need_node
   load_env
+  [ -n "$tls" ] || tls="${PUBLIC_TLS:-self}"
   need_postgres
   # Без администратора любой, кто первым откроет /admin снаружи, создаст себе учётку с полными правами
   local users
@@ -474,30 +539,56 @@ cmd_public() {
   Откройте ${SITE_URL}/admin на этом компьютере, создайте администратора и повторите команду."
   ok "в админке есть пользователи: $users"
 
-  local pub_port="${2:-${PUBLIC_PORT:-$LOCAL_PORT}}" node_port="$LOCAL_PORT"
+  pub_port="${pub_port:-${PUBLIC_PORT:-$LOCAL_PORT}}"
+  local node_port="$LOCAL_PORT" old_url="$SITE_URL"
   [[ "$pub_port" =~ ^[0-9]+$ ]] && [ "$pub_port" -ge 1024 ] || die "Порт должен быть числом от 1024 (порты ниже требуют sudo)"
-  ensure_caddy
+  [ "$tls" = system ] || ensure_caddy
   stop >/dev/null
   # Снаружи остаётся прежний порт, а сам сайт переезжает на соседний внутренний — только 127.0.0.1
   [ "$node_port" = "$pub_port" ] && node_port="$(free_port $((pub_port + 1)))"
-  port_free "$pub_port" 0.0.0.0 || die "Порт $pub_port занят другой программой (проверить: ss -tlnp | grep :$pub_port)"
+  # В режиме system порт снаружи держит системный Caddy (если блок уже добавлен) — это нормально
+  if [ "$tls" != system ]; then
+    port_free "$pub_port" 0.0.0.0 || die "Порт $pub_port занят другой программой (проверить: ss -tlnp | grep :$pub_port)"
+  fi
 
   set_env LOCAL_PORT "$node_port"
   set_env PUBLIC_HOST "$host"
   set_env PUBLIC_PORT "$pub_port"
+  set_env PUBLIC_TLS "$tls"
   set_env SITE_URL "https://$host:$pub_port"
   load_env
-  # Адрес сайта зашит в сборку (ссылки, canonical, Secure-cookie админки), поэтому пересобираем
-  build
+  # Адрес сайта зашит в сборку (ссылки, canonical, Secure-cookie админки): пересобираем, только если он изменился
+  if [ "$old_url" != "$SITE_URL" ] || [ ! -f .next/standalone/server.js ]; then build; else ok "адрес сайта не изменился — сборка прежняя"; fi
   start
   public_hints
+}
+
+# Какой сертификат сейчас отдаёт внешний адрес (подключаемся к нему с этого же компьютера)
+cert_info() {
+  node -e '
+    const t=require("tls").connect({host:process.argv[1],port:+process.argv[2],rejectUnauthorized:false},()=>{
+      const c=t.getPeerCertificate(), who=[c.issuer?.O,c.issuer?.CN].filter(Boolean).join(" / ");
+      console.log(`${who}, до ${new Date(c.valid_to).toLocaleString("ru-RU")}${t.authorized?"":" (браузеры ему не доверяют)"}`);t.end()});
+    t.setTimeout(5000,()=>{console.log("нет ответа");t.destroy()});t.on("error",e=>console.log(e.message))' "$PUBLIC_HOST" "$PUBLIC_PORT" 2>/dev/null
 }
 
 public_hints() {
   echo
   say "Сайт открыт снаружи: $SITE_URL"
-  echo "  • Сертификат свой, поэтому браузер один раз предупредит «Подключение не защищено» → «Дополнительно» → «Перейти»."
-  echo "    Без предупреждения — нужен домен (или свободный порт 80/443 для сертификата Let's Encrypt на IP)."
+  if [ "${PUBLIC_TLS:-self}" = system ]; then
+    write_system_block
+    echo "  • HTTPS даёт системный Caddy (тот же сертификат Let's Encrypt, что у $PUBLIC_HOST на 443). Свой Caddy остановлен."
+    echo "    Блок для него готов: $SYSTEM_BLOCK. Если ещё не добавлен — одна команда (с копией прежнего файла):"
+    echo
+    echo "      grep -q antoha_site /etc/caddy/Caddyfile || { sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak-antoha && \\"
+    echo "        sudo tee -a /etc/caddy/Caddyfile < $SYSTEM_BLOCK >/dev/null; } && \\"
+    echo "      sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy"
+    echo
+    echo "    Не прошла проверка — вернуть как было: sudo cp /etc/caddy/Caddyfile.bak-antoha /etc/caddy/Caddyfile"
+  else
+    echo "  • Сертификат свой, поэтому браузер один раз предупредит «Подключение не защищено» → «Дополнительно» → «Перейти»."
+    echo "    Без предупреждения: если на порту 80/443 уже есть Caddy с сертификатом на этот IP — ./scripts/local.sh public $PUBLIC_HOST --system-caddy"
+  fi
   echo "  • Поисковики сайт по этому адресу не индексируют (X-Robots-Tag: noindex)."
   if command -v ip >/dev/null && ! ip -4 -o addr show 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | grep -qx "$PUBLIC_HOST"; then
     local lan
@@ -506,7 +597,7 @@ public_hints() {
     echo "    На роутере нужен проброс порта: TCP $PUBLIC_PORT → ${lan:-этот компьютер}:$PUBLIC_PORT."
   fi
   if command -v ufw >/dev/null && systemctl is-active --quiet ufw 2>/dev/null; then
-    warn "включён брандмауэр ufw — разрешите порт: sudo ufw allow $PUBLIC_PORT/tcp"
+    warn "если включён брандмауэр ufw — разрешите порт: sudo ufw allow $PUBLIC_PORT/tcp"
   fi
   echo "  • Проверьте с телефона через мобильный интернет (не Wi-Fi): $SITE_URL"
   echo "  • Закрыть доступ снаружи: ./scripts/local.sh private"
@@ -519,13 +610,18 @@ cmd_private() {
     ok "сайт и так только на этом компьютере: $SITE_URL"
     return
   }
+  if [ "${PUBLIC_TLS:-self}" = system ] && ! port_free "$PUBLIC_PORT" 0.0.0.0; then
+    die "Порт $PUBLIC_PORT держит системный Caddy. Сначала уберите из /etc/caddy/Caddyfile блок «Сайт Антона Лешко» (между строками «── … antoha_site …»)
+  и выполните: sudo systemctl reload caddy — затем повторите ./scripts/local.sh private"
+  fi
   stop >/dev/null
   local port="$PUBLIC_PORT"
   set_env LOCAL_PORT "$port"
   set_env SITE_URL "http://127.0.0.1:$port"
   unset_env PUBLIC_HOST
   unset_env PUBLIC_PORT
-  unset PUBLIC_HOST PUBLIC_PORT
+  unset_env PUBLIC_TLS
+  unset PUBLIC_HOST PUBLIC_PORT PUBLIC_TLS
   load_env
   build
   start
@@ -560,5 +656,5 @@ case "${1:-}" in
   reset) cmd_reset ;;
   public) shift && cmd_public "$@" ;;
   private) cmd_private ;;
-  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac
