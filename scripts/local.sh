@@ -36,17 +36,35 @@ die() {
 
 # ───────── Проверки окружения ─────────
 
-need_node() {
-  command -v node >/dev/null || die "Нет Node.js. Поставьте версию 24 LTS: https://nodejs.org (или nvm install 24)."
-  # Требования проекта: ^22.23.5 || ^24.22.3 || >=26.13.1 (package.json → engines)
-  node -e '
+# Требования проекта: ^22.23.5 || ^24.22.3 || >=26.13.1 (package.json → engines)
+node_ok() {
+  command -v node >/dev/null && node -e '
     const [a,b,c]=process.versions.node.split(".").map(Number);
     const ge=(x,y,z)=>a>x||(a===x&&(b>y||(b===y&&c>=z)));
     const ok=(a===22&&ge(22,23,5))||(a===24&&ge(24,22,3))||ge(26,13,1);
-    process.exit(ok?0:1)' ||
+    process.exit(ok?0:1)'
+}
+
+need_node() {
+  # Системный Node старый, но есть nvm с версией из .nvmrc — берём её только для этого скрипта.
+  # Системный Node и другие проекты не меняются.
+  if ! node_ok; then
+    local nvm_sh="${NVM_DIR:-$HOME/.nvm}/nvm.sh"
+    if [ -s "$nvm_sh" ]; then
+      # nvm несовместим с set -eu — отключаем на время
+      set +eu
+      # shellcheck disable=SC1090
+      . "$nvm_sh" --no-use
+      nvm use --silent >/dev/null 2>&1
+      set -eu
+    fi
+  fi
+  command -v node >/dev/null || die "Нет Node.js. Поставьте версию 24 LTS: https://nodejs.org (или через nvm: nvm install 24)."
+  node_ok ||
     die "Node.js $(node -v) не подходит: нужен 24.22.3+ (или 22.23.5+) — в них исправления безопасности.
   Не задевая другие проекты (через nvm, только для этой папки):
-    nvm install 24 && nvm use        # версия берётся из .nvmrc
+    nvm install && nvm alias default system    # 24 из .nvmrc; новые терминалы — на прежнем Node
+  Дальше скрипт сам берёт Node 24 из nvm, nvm use не нужен.
   Нет nvm: https://github.com/nvm-sh/nvm#installing-and-updating
   Или обновите Node.js 22 до свежего патча 22.x — он совместим с прежними версиями 22."
   ok "Node.js $(node -v)"
