@@ -10,11 +10,15 @@ import { previewPath } from '../lib/preview'
 
 const siteUrl = () => (process.env.SITE_URL || 'http://localhost:3000').replace(/\/$/, '')
 
-/** Сайт на локальном или тестовом адресе — Яндексу ничего не отправляем */
+/**
+ * Сайт на локальном, тестовом адресе или голом IP (показ через scripts/local.sh public, закрыт noindex) —
+ * Яндексу ничего не отправляем: IndexNow принимает только домены (на IP отвечает 422)
+ */
 const isPublicSite = () => {
   try {
     const host = new URL(siteUrl()).hostname
-    return !['localhost', '127.0.0.1', '[::1]'].includes(host) && !host.endsWith('.localhost') && !host.endsWith('.test')
+    const ip = /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith('[')
+    return !ip && host !== 'localhost' && !host.endsWith('.localhost') && !host.endsWith('.test')
   } catch {
     return false
   }
