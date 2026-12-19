@@ -26,7 +26,7 @@ const formatSlug =
   }
 
 /** Адреса, занятые разделами сайта: страница или услуга с таким адресом открыться не сможет */
-export const reservedSlugs = ['admin', 'api', 'afisha', 'blog', 'privacy', 'next', 'revalidate', 'sitemap', 'robots']
+export const reservedSlugs = ['admin', 'api', 'afisha', 'blog', 'privacy', 'next', 'revalidate', 'sitemap', 'robots', 'og']
 
 /** Услуги и страницы живут по одному адресу «/{slug}», поэтому адрес проверяется в обеих коллекциях */
 const sharedRootSlug: Record<string, CollectionSlug> = { pages: 'services', services: 'pages' }

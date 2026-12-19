@@ -161,6 +161,10 @@ ul {
   top: 12px;
 }
 
+/* Текст, который виден, но не входит в текст страницы (не дублирует H1 для поисковиков) */
+.css-text::before {
+  content: attr(data-text);
+}
 .visually-hidden {
   position: absolute !important;
   width: 1px;

@@ -52,7 +52,8 @@ export function HeroVideo({ b, ctx }: { b: BlockOf<'heroVideo'>; ctx: BlockCtx }
                 </>
               )}
             </span>
-            {b.eyebrowMobile && <span className="only-m">{b.eyebrowMobile}</span>}
+            {/* Короткий вариант для телефона — через CSS, чтобы H1 не повторял надзаголовок дважды */}
+            {b.eyebrowMobile && <span className="only-m css-text" data-text={b.eyebrowMobile} />}
           </span>
         )}
         <span className="t-hero">{b.title}</span>

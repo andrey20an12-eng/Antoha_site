@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto'
 import type { Field, GlobalConfig } from 'payload'
 
 import { anyone, isAdminField, loggedIn } from '../access'
@@ -6,8 +7,13 @@ import { contactKinds, imageField, link, ROW_LABEL, text, textarea } from '../fi
 import { eventTypeOptions } from '../fields/options'
 import { GROUP_CONTENT, GROUP_SETTINGS } from '../groups'
 import { revalidateGlobal } from '../hooks/revalidate'
+import { pingHomeAfterPublish } from '../hooks/seo'
 import { CONSENT_TEXT } from '../lib/consent'
 
+
+/** Из вставленного целиком метатега оставляет только код: <meta name="yandex-verification" content="abc" /> → abc */
+const metaCode = (v: unknown) =>
+  typeof v === 'string' ? (v.match(/content=["']([^"']+)["']/)?.[1] ?? v).trim() || undefined : v
 
 /** Технические поля видит каждый, а меняет только администратор */
 const adminOnly = (f: Field): Field => ({ ...f, access: { update: isAdminField } }) as Field
@@ -133,7 +139,13 @@ export const Settings: GlobalConfig = {
   admin: { group: GROUP_SETTINGS },
   access: { read: anyone, update: loggedIn },
   versions: { max: 20 },
-  hooks: { afterChange: [revalidateGlobal] },
+  hooks: {
+    // Ключ IndexNow создаётся сам при первом включении
+    beforeChange: [
+      ({ data }) => (data?.indexNow && !data.indexNowKey ? { ...data, indexNowKey: randomBytes(16).toString('hex') } : data),
+    ],
+    afterChange: [revalidateGlobal],
+  },
   fields: [
     {
       type: 'tabs',
@@ -325,6 +337,18 @@ export const Settings: GlobalConfig = {
                 text('pastLabel', { label: 'Подпись архива', max: 30, example: 'Уже прошли' }),
                 text('registerText', { label: 'Кнопка записи', max: 24, example: 'Записаться' }),
                 text('formTitle', { label: 'Заголовок формы записи', max: 40, example: 'Записаться на событие' }),
+                text('metaTitle', {
+                  label: 'Заголовок для поиска',
+                  max: 70,
+                  example: 'Афиша: фейковая свадьба и квесты в Челябинске',
+                  hint: 'Идёт в поиск целиком. Пусто — заголовок раздела + хвост из «Сайт и SEO».',
+                }),
+                textarea('metaDescription', {
+                  label: 'Описание для поиска',
+                  max: 160,
+                  example: 'Свои вечера ведущего Антона Лешко в Челябинске: фейковая свадьба, «Городской дозор», игры.',
+                  hint: 'Пусто — вступление.',
+                }),
               ],
             },
             {
@@ -336,6 +360,18 @@ export const Settings: GlobalConfig = {
                 text('title', { label: 'Заголовок (H1)', max: 30, example: 'Блог' }),
                 textarea('intro', { label: 'Вступление', max: 200 }),
                 text('emptyText', { label: 'Если статей нет', max: 120, example: 'Статьи скоро появятся.' }),
+                text('metaTitle', {
+                  label: 'Заголовок для поиска',
+                  max: 70,
+                  example: 'Блог ведущего: сценарии, конкурсы, советы',
+                  hint: 'Идёт в поиск целиком. Пусто — заголовок раздела + хвост из «Сайт и SEO».',
+                }),
+                textarea('metaDescription', {
+                  label: 'Описание для поиска',
+                  max: 160,
+                  example: 'Как выбрать ведущего, собрать сценарий и обойтись без пошлых конкурсов.',
+                  hint: 'Пусто — вступление.',
+                }),
               ],
             },
             {
@@ -363,15 +399,159 @@ export const Settings: GlobalConfig = {
         },
         {
           label: 'Сайт и SEO',
+          description:
+            'Как сайт выглядит в Яндексе, Google и в ссылках в мессенджерах. Заголовок и описание конкретной страницы — во вкладке SEO у самой страницы.',
           fields: [
-            text('siteName', { label: 'Название сайта', max: 40, example: 'Антон Лешко' }),
-            text('titleSuffix', {
-              label: 'Хвост заголовка вкладки',
-              max: 50,
-              example: 'Антон Лешко, ведущий в Челябинске',
-              hint: 'Добавляется после названия страницы через «|».',
-            }),
-            imageField('ogImage', 'Картинка для соцсетей по умолчанию', '1200×630, когда у страницы нет своей.'),
+            {
+              type: 'collapsible',
+              label: 'Заголовки и описание по умолчанию',
+              fields: [
+                text('siteName', { label: 'Название сайта', max: 40, example: 'Антон Лешко' }),
+                text('titleSuffix', {
+                  label: 'Хвост заголовка вкладки',
+                  max: 50,
+                  example: 'Антон Лешко, ведущий в Челябинске',
+                  hint: 'Добавляется после названия страницы через «|», если у страницы не задан свой SEO-заголовок.',
+                }),
+                text('defaultTitle', {
+                  label: 'Заголовок, если у страницы нет своего',
+                  max: 70,
+                  example: 'Антон Лешко — ведущий на свадьбу и корпоратив в Челябинске',
+                  hint: 'Запасной вариант для главной и служебных страниц.',
+                }),
+                textarea('defaultDescription', {
+                  label: 'Описание, если у страницы нет своего',
+                  max: 160,
+                  example: 'Ведущий свадеб, корпоративов и юбилеев в Челябинске и области. Весело без пошлости, работа по договору.',
+                  hint: 'Яндекс показывает под заголовком в поиске около 160 символов.',
+                }),
+              ],
+            },
+            {
+              type: 'collapsible',
+              label: 'Картинка для соцсетей',
+              admin: { description: 'То, что видно, когда ссылку на сайт присылают в Telegram, VK или WhatsApp.' },
+              fields: [
+                imageField('ogImage', 'Картинка по умолчанию', '1200×630, когда у страницы нет своей. Лучше всего — Антон + имя.'),
+                {
+                  type: 'row',
+                  fields: [
+                    {
+                      name: 'ogAuto',
+                      label: 'Если картинки нет — собрать из заголовка',
+                      type: 'checkbox',
+                      defaultValue: true,
+                      admin: {
+                        width: '50%',
+                        description: 'Белая карточка в стиле сайта: имя, крупный заголовок страницы и строка ниже.',
+                      },
+                    },
+                    text('ogTagline', {
+                      label: 'Строка внизу карточки',
+                      max: 60,
+                      example: 'Ведущий мероприятий · Челябинск · с 2019',
+                      width: '50%',
+                    }),
+                  ],
+                },
+              ],
+            },
+            {
+              type: 'collapsible',
+              label: 'Разметка для поисковиков (Schema.org)',
+              admin: {
+                initCollapsed: true,
+                description:
+                  'Из этих данных Яндекс и Google понимают, кто вы, где работаете и что предлагаете. Только правда: пустое поле в разметку не попадает.',
+              },
+              fields: [
+                {
+                  name: 'schema',
+                  type: 'group',
+                  label: false,
+                  fields: [
+                    {
+                      type: 'row',
+                      fields: [
+                        text('jobTitle', { label: 'Кто вы', max: 60, example: 'Ведущий мероприятий', width: '50%' }),
+                        {
+                          name: 'foundingYear',
+                          label: 'Ведёте с года',
+                          type: 'number',
+                          min: 1990,
+                          max: 2100,
+                          admin: { width: '50%', placeholder: '2019' },
+                        },
+                      ],
+                    },
+                    textarea('description', {
+                      label: 'Коротко о себе',
+                      max: 300,
+                      example: 'Ведущий свадеб, корпоративов, юбилеев и выпускных в Челябинске и области.',
+                    }),
+                    imageField('portrait', 'Портрет', 'Фото Антона для карточки в поиске. Пусто — в разметке без фото.'),
+                    {
+                      type: 'row',
+                      fields: [
+                        text('locality', { label: 'Город', max: 40, example: 'Челябинск', width: '50%' }),
+                        text('region', { label: 'Область', max: 60, example: 'Челябинская область', width: '50%' }),
+                      ],
+                    },
+                    {
+                      name: 'areaServed',
+                      label: 'Где работаете (города и районы)',
+                      type: 'array',
+                      labels: { singular: 'город', plural: 'города' },
+                      admin: {
+                        components: { RowLabel: ROW_LABEL },
+                        initCollapsed: true,
+                        description: 'Только туда, куда реально выезжаете. Пусто — берётся город и область выше.',
+                      },
+                      fields: [text('name', { label: 'Город или район', max: 60, required: true, example: 'Копейск' })],
+                    },
+                    text('priceRange', {
+                      label: 'Диапазон цен',
+                      max: 40,
+                      example: 'от 15 000 ₽',
+                      hint: 'Только реальные цены. Пусто — не указывается.',
+                    }),
+                    {
+                      name: 'sameAs',
+                      label: 'Профили на других сайтах',
+                      type: 'array',
+                      labels: { singular: 'профиль', plural: 'профили' },
+                      admin: {
+                        components: { RowLabel: ROW_LABEL },
+                        initCollapsed: true,
+                        description:
+                          'TenChat, Яндекс Услуги, Профи.ру, 2ГИС… Telegram-канал и VK из «Контактов» добавляются сами.',
+                      },
+                      fields: [
+                        {
+                          name: 'url',
+                          label: 'Адрес профиля',
+                          type: 'text',
+                          required: true,
+                          admin: { placeholder: 'https://tenchat.ru/…' },
+                          validate: (v: unknown) =>
+                            (typeof v === 'string' && /^https:\/\//.test(v)) || 'Адрес должен начинаться с https://',
+                        },
+                      ],
+                    },
+                    {
+                      name: 'reviewsMarkup',
+                      label: 'Размечать отзывы и рейтинг',
+                      type: 'checkbox',
+                      defaultValue: true,
+                      admin: {
+                        description:
+                          'В разметку попадают только отзывы с отметками «реальный» и «показывать». Рейтинг считается по их оценкам. Нет таких отзывов — нет и разметки.',
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
           ],
         },
         {
@@ -379,7 +559,67 @@ export const Settings: GlobalConfig = {
           description: 'Меняет только администратор.',
           fields: [
             adminOnly({ name: 'metrikaId', label: 'Номер счётчика Яндекс Метрики', type: 'text' }),
-            adminOnly({ name: 'yandexVerification', label: 'Код подтверждения Яндекс Вебмастера', type: 'text' }),
+            adminOnly({
+              name: 'yandexVerification',
+              label: 'Код подтверждения Яндекс Вебмастера',
+              type: 'text',
+              admin: {
+                placeholder: '1a2b3c4d5e6f7a8b',
+                description: 'Только код из content="…" метатега, без кавычек и тега.',
+              },
+              hooks: { beforeValidate: [({ value }) => metaCode(value)] },
+            }),
+            adminOnly({
+              name: 'googleVerification',
+              label: 'Код подтверждения Google Search Console',
+              type: 'text',
+              admin: { description: 'Необязательно. Тоже только код из метатега.' },
+              hooks: { beforeValidate: [({ value }) => metaCode(value)] },
+            }),
+            adminOnly({
+              name: 'allowIndexing',
+              label: 'Разрешить поисковикам индексировать сайт',
+              type: 'checkbox',
+              defaultValue: true,
+              admin: {
+                description:
+                  'Снимите галочку, пока сайт на тестовом адресе: robots.txt закроет весь сайт. Перед запуском — вернуть!',
+              },
+            }),
+            adminOnly({
+              name: 'indexNow',
+              label: 'Сообщать Яндексу о новых и изменённых страницах (IndexNow)',
+              type: 'checkbox',
+              defaultValue: true,
+              admin: {
+                description:
+                  'После «Опубликовать» сайт сам отправляет адрес страницы в Яндекс — новые страницы попадают в поиск быстрее. Ключ создаётся автоматически.',
+              },
+            }),
+            {
+              name: 'indexNowKey',
+              label: 'Ключ IndexNow',
+              type: 'text',
+              access: { update: () => false },
+              admin: { readOnly: true, condition: (d) => Boolean(d?.indexNow) },
+            },
+            {
+              type: 'ui',
+              name: 'webmasterSteps',
+              admin: {
+                components: { Field: '@/components/admin/Note#Note' },
+                custom: {
+                  text:
+                    'Яндекс Вебмастер — по шагам (webmaster.yandex.ru):\n' +
+                    '1. «Добавить сайт» → адрес сайта с https://.\n' +
+                    '2. Способ подтверждения «Метатег»: скопируйте код из content="…" в поле выше, сохраните, нажмите «Проверить».\n' +
+                    '3. «Индексирование → Файлы Sitemap»: добавьте адрес-сайта/sitemap.xml.\n' +
+                    '4. «Информация о сайте → Регион сайта»: Челябинск.\n' +
+                    '5. Через неделю загляните в «Диагностика» и «Страницы в поиске».\n' +
+                    'robots.txt и sitemap.xml сайт собирает сам. Метки UTM, yclid и другие убраны из индекса директивой Clean-param.',
+                },
+              },
+            },
             {
               type: 'ui',
               name: 'metrikaGoals',
@@ -421,7 +661,7 @@ export const Home: GlobalConfig = {
   },
   access: { read: anyone, update: loggedIn },
   versions: { drafts: { autosave: { interval: 1500 }, schedulePublish: true }, max: 30 },
-  hooks: { afterChange: [revalidateGlobal] },
+  hooks: { afterChange: [revalidateGlobal, pingHomeAfterPublish] },
   fields: [
     {
       type: 'tabs',

@@ -20,6 +20,7 @@ import {
   Reviews,
   Services,
 } from './collections/content'
+import { Redirects } from './collections/redirects'
 import { Media, Users } from './collections/system'
 import { Footer, Header, Home, Settings } from './globals'
 import { Integrations } from './globals/integrations'
@@ -40,11 +41,53 @@ const plugins: Plugin[] = [
     globals: ['home'],
     uploadsCollection: 'media',
     tabbedUI: true,
-    generateTitle: ({ doc }) => `${(doc as { title?: string })?.title ?? 'Антон Лешко'} — ведущий в Челябинске`,
+    // Кнопки «Сгенерировать» во вкладке SEO: заголовок с хвостом из настроек, описание из «Коротко», картинка из обложки
+    generateTitle: async ({ doc, req, globalConfig }) => {
+      const s = await req.payload.findGlobal({ slug: 'settings', depth: 0, req })
+      if (globalConfig) return s.defaultTitle || s.siteName || ''
+      const title = (doc as { title?: string })?.title ?? ''
+      return [title, s.titleSuffix || s.siteName].filter(Boolean).join(' | ')
+    },
+    generateDescription: async ({ doc, req }) => {
+      const d = doc as { excerpt?: string | null }
+      if (d?.excerpt) return d.excerpt
+      return (await req.payload.findGlobal({ slug: 'settings', depth: 0, req })).defaultDescription || ''
+    },
+    generateImage: ({ doc }) => {
+      const d = doc as { cover?: unknown; hoverImage?: unknown }
+      const id = (m: unknown) => (m && typeof m === 'object' ? (m as { id: number }).id : (m as number | undefined))
+      return id(d?.cover) ?? id(d?.hoverImage) ?? ''
+    },
     generateURL: ({ doc, collectionSlug }) => {
       const slug = (doc as { slug?: string })?.slug ?? ''
       return `${siteUrl}${previewPath(collectionSlug, slug)}`
     },
+    fields: ({ defaultFields }) => [
+      {
+        type: 'ui',
+        name: 'seoHint',
+        admin: {
+          components: { Field: '@/components/admin/Note#Note' },
+          custom: {
+            text:
+              'Заголовок отсюда идёт в поиск как есть, целиком: около 50–60 символов, главный запрос ближе к началу (например, «Ведущий на свадьбу в Челябинске»). ' +
+              'Пусто — сайт возьмёт название страницы и добавит хвост из «Настройки сайта → Сайт и SEO». ' +
+              'Описание — 100–160 символов, своими словами, без повторов с другими страницами. Картинка — 1200×630; пусто — обложка или карточка из заголовка. ' +
+              'Ошибки и повторы по всему сайту видны на стартовой панели админки в «Проверке SEO».',
+          },
+        },
+      },
+      ...defaultFields,
+      {
+        name: 'noindex',
+        label: 'Скрыть страницу от поисковиков',
+        type: 'checkbox',
+        defaultValue: false,
+        admin: {
+          description: 'Для служебных страниц вроде «Спасибо за заявку»: в поиск и sitemap.xml не попадёт.',
+        },
+      },
+    ],
   }),
 ]
 
@@ -79,7 +122,7 @@ export default buildConfig({
         Logo: '@/components/admin/Brand#AdminLogo',
         Icon: '@/components/admin/Brand#AdminIcon',
       },
-      beforeDashboard: ['@/components/admin/Dashboard#Dashboard'],
+      beforeDashboard: ['@/components/admin/Dashboard#Dashboard', '@/components/admin/SeoCheck#SeoCheck'],
       afterNavLinks: ['@/components/admin/Dashboard#OpenSiteLink'],
     },
     // Живой предпросмотр: сайт во фрейме рядом с формой, обновляется после автосохранения
@@ -110,6 +153,7 @@ export default buildConfig({
     Leads,
     CalendarDates,
     Users,
+    Redirects,
   ],
   globals: [Home, Header, Footer, Settings, Integrations],
   // Видео первого экрана и шоурил: до 100 МБ на файл (длинные ролики лучше ссылкой на VK Видео / Rutube)
@@ -124,6 +168,8 @@ export default buildConfig({
   typescript: { outputFile: path.resolve(dirname, 'payload-types.ts') },
   db: postgresAdapter({
     pool: { connectionString: env.DATABASE_URL || '' },
+    // Схема меняется только миграциями (pnpm migrate:create): без «тихой» синхронизации в dev-режиме
+    push: false,
     prodMigrations: isBuild ? undefined : migrations,
   }),
   email: env.SMTP_HOST

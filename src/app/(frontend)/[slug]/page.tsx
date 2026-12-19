@@ -3,10 +3,21 @@ import { notFound } from 'next/navigation'
 
 import { faqItems, RenderBlocks, startsWithHero } from '@/components/blocks'
 import { JsonLd } from '@/components/JsonLd'
-import { mediaUrl } from '@/components/MediaImg'
 import { PageHead } from '@/components/PageHead'
-import { getHome, getPage, getPages, getService, getServices, getSettings, isDraft, siteUrl } from '@/lib/cms'
+import {
+  getHome,
+  getPackagesFor,
+  getPage,
+  getPages,
+  getReviews,
+  getService,
+  getServices,
+  getSettings,
+  isDraft,
+} from '@/lib/cms'
 import { defaults } from '@/lib/defaults'
+import { baseNodes, breadcrumbNode, faqNode, graph, serviceNode, videoNodes } from '@/lib/schema'
+import { buildMetadata } from '@/lib/seo'
 
 export const revalidate = 3600
 export const dynamicParams = true
@@ -30,13 +41,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const hit = await load((await params).slug)
   if (!hit) return {}
   const d = hit.doc
-  const img = mediaUrl(d.meta?.image) || (hit.kind === 'service' ? mediaUrl(hit.doc.cover) : null)
-  return {
-    title: d.meta?.title || d.title,
-    description: d.meta?.description || (hit.kind === 'service' ? hit.doc.excerpt : undefined) || undefined,
-    alternates: { canonical: `/${d.slug}` },
-    openGraph: img ? { images: [img] } : undefined,
-  }
+  const service = hit.kind === 'service' ? hit.doc : null
+  return buildMetadata({
+    path: `/${d.slug}`,
+    meta: d.meta,
+    title: d.title,
+    description: service?.excerpt,
+    image: service ? service.cover || service.hoverImage : undefined,
+  })
 }
 
 export default async function SlugPage({ params }: Props) {
@@ -47,35 +59,25 @@ export default async function SlugPage({ params }: Props) {
   const blocks = hit.doc.layout ?? []
   const service = hit.kind === 'service' ? hit.doc : null
   const faq = faqItems(blocks)
-  const name = settings.siteName || 'Антон Лешко'
 
-  const ld: Record<string, unknown>[] = []
-  if (service) {
-    ld.push({
-      '@context': 'https://schema.org',
-      '@type': 'Service',
-      name: service.title,
-      description: service.excerpt || undefined,
-      areaServed: settings.workArea || defaults.workArea,
-      provider: { '@type': 'Person', name, url: siteUrl },
-      url: `${siteUrl}/${service.slug}`,
-    })
-  }
-  if (faq.length) {
-    ld.push({
-      '@context': 'https://schema.org',
-      '@type': 'FAQPage',
-      mainEntity: faq.map((f) => ({
-        '@type': 'Question',
-        name: f.question,
-        acceptedAnswer: { '@type': 'Answer', text: f.answer },
-      })),
-    })
-  }
+  const [packages, reviews] = service
+    ? await Promise.all([getPackagesFor(service.id), getReviews(service.eventType, 50)])
+    : [[], []]
+  const path = `/${hit.doc.slug}`
+  const ld = graph([
+    ...baseNodes(settings),
+    service ? serviceNode(settings, service, packages, reviews) : null,
+    faqNode(faq, path),
+    ...videoNodes(blocks),
+    breadcrumbNode([
+      { name: 'Главная', path: '/' },
+      { name: hit.doc.title, path },
+    ]),
+  ])
 
   return (
     <>
-      {ld.length > 0 && <JsonLd data={ld} />}
+      <JsonLd data={ld} />
       {!startsWithHero(blocks) && <PageHead title={hit.doc.title} intro={service?.excerpt} />}
       <RenderBlocks blocks={blocks} ctx={{ settings, words, draft, service }} />
     </>

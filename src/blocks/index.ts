@@ -14,6 +14,7 @@ import {
   text,
   textarea,
   videoField,
+  videoMetaField,
 } from '../fields/common'
 
 /**
@@ -233,6 +234,7 @@ export const ShowreelBlock = define({
     { ...videoField('video', 'Видеофайл'), admin: { condition: (_, s) => s?.videoSource === 'upload' } } as Field,
     imageField('poster', 'Обложка', 'Ч/б кадр 16:8. Видео загрузится только после нажатия на play.'),
     text('buttonText', { label: 'Подпись у кнопки play', max: 32, example: 'Смотреть, как это было' }),
+    videoMetaField,
     {
       name: 'reviewMode',
       label: 'Отзыв под видео',
@@ -523,6 +525,7 @@ export const VideoBlock = define({
     },
     imageField('poster', 'Обложка'),
     text('caption', { label: 'Подпись', max: 80 }),
+    videoMetaField,
   ],
 })
 

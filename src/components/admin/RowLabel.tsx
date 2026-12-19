@@ -8,7 +8,7 @@ type Row = Record<string, unknown> & { blockType?: string; hidden?: boolean }
 
 const pick = (d: Row | undefined): string => {
   if (!d) return ''
-  for (const key of ['title', 'heading', 'word', 'question', 'label', 'name', 'text', 'caption', 'eyebrow']) {
+  for (const key of ['title', 'heading', 'word', 'question', 'label', 'name', 'text', 'caption', 'eyebrow', 'url']) {
     const v = d[key]
     if (typeof v === 'string' && v.trim()) return v.trim()
   }

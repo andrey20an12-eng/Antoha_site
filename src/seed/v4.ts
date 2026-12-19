@@ -14,6 +14,7 @@ import type { Service } from '../payload-types'
 
 import { moreLandings, pages, pastEvents, posts } from './content'
 import { anchor, contact, dateCheck, route, steps } from './helpers'
+import { meta, seoEvents, seoHome, seoPages, seoPosts, seoServices } from './seo'
 
 const ctx = { disableRevalidate: true }
 
@@ -227,6 +228,7 @@ async function upsertServices(payload: Payload) {
       _status: publish ? ('published' as const) : ('draft' as const),
       ...(landings[s.slug] ?? {}),
       ...(extra ? { excerpt: extra.excerpt, layout: extra.layout } : {}),
+      ...meta(seoServices[s.slug]),
     }
     const found = await payload.find({ collection: 'services', where: { slug: { equals: s.slug } }, limit: 1, draft: true })
     if (found.docs[0]) {
@@ -252,10 +254,20 @@ async function upsert<C extends 'pages' | 'events' | 'posts'>(
 }
 
 async function upsertContent(payload: Payload) {
-  for (const pg of pages) await upsert(payload, 'pages', pg.slug, { title: pg.title, layout: pg.layout }, pg.publish)
+  for (const pg of pages)
+    await upsert(payload, 'pages', pg.slug, { title: pg.title, layout: pg.layout, ...meta(seoPages[pg.slug]) }, pg.publish)
   // Прошедшие события — в архив афиши, полоской на главной не показываются
-  for (const ev of pastEvents) await upsert(payload, 'events', ev.slug as string, { ...ev, showOnHome: false }, true)
-  for (const post of posts) await upsert(payload, 'posts', post.slug as string, post, true)
+  for (const ev of pastEvents) {
+    const seo = seoEvents[ev.slug as string]
+    await upsert(
+      payload,
+      'events',
+      ev.slug as string,
+      { ...ev, showOnHome: false, eventStatus: 'scheduled', endsAt: seo?.endsAt, ...meta(seo) },
+      true,
+    )
+  }
+  for (const post of posts) await upsert(payload, 'posts', post.slug as string, { ...post, ...meta(seoPosts[post.slug as string]) }, true)
 }
 
 async function upsertClients(payload: Payload) {
@@ -334,16 +346,41 @@ async function seed() {
         pastLabel: 'Уже прошли',
         registerText: 'Записаться',
         formTitle: 'Записаться',
+        metaTitle: 'Афиша: фейковая свадьба и городской квест в Челябинске',
+        metaDescription:
+          'Свои вечера ведущего Антона Лешко в Челябинске: фейковая свадьба с ролями, городской квест «Городской дозор», игры. Анонсы и запись.',
       },
       blog: {
         label: '(06) Блог',
         title: 'Блог',
         intro: 'Как выбрать ведущего, собрать сценарий и обойтись без пошлых конкурсов.',
         emptyText: 'Статьи скоро появятся.',
+        metaTitle: 'Блог ведущего Антона Лешко: сценарии, конкурсы, советы',
+        metaDescription:
+          'Как выбрать ведущего, собрать сценарий праздника и обойтись без пошлых конкурсов — заметки ведущего из Челябинска.',
       },
       privacyPage: { title: 'Политика обработки персональных данных' },
       siteName: 'Антон Лешко',
       titleSuffix: 'Антон Лешко, ведущий в Челябинске',
+      // SEO и разметка (этап 6): только факты из TenChat и Telegram-канала
+      defaultTitle: 'Антон Лешко — ведущий на свадьбу и корпоратив в Челябинске',
+      defaultDescription:
+        'Ведущий свадеб, корпоративов, юбилеев и выпускных в Челябинске и области. Весело без пошлости, строгий тайминг, работа по договору.',
+      ogAuto: true,
+      ogTagline: 'Ведущий мероприятий · Челябинск · с 2019',
+      allowIndexing: true,
+      indexNow: true,
+      schema: {
+        jobTitle: 'Ведущий мероприятий',
+        foundingYear: 2019,
+        description:
+          'Ведущий свадеб, корпоративов, юбилеев, выпускных и игр в Челябинске и области. Весело без пошлости, активно в меру.',
+        locality: 'Челябинск',
+        region: 'Челябинская область',
+        // Профили с подтверждённым адресом. Яндекс Услуги и Профи.ру — когда Антон пришлёт ссылки
+        sameAs: [{ url: 'https://tenchat.ru/0379691' }],
+        reviewsMarkup: true,
+      },
     },
   })
 
@@ -386,6 +423,7 @@ async function seed() {
     context: ctx,
     data: {
       _status: 'published',
+      ...meta(seoHome),
       codeWords: [
         ...defaults.codeWords,
         {
@@ -478,7 +516,7 @@ async function seed() {
     },
   })
 
-  payload.logger.info('Готово: главная v4, шапка, подвал, форма, 7 услуг, 4 клиента (без согласия на показ).')
+  payload.logger.info('Готово: главная v4, шапка, подвал, форма, 7 услуг, 4 клиента (без согласия на показ), SEO-заголовки и описания.')
 }
 
 await seed()
