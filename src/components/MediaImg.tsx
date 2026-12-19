@@ -2,8 +2,20 @@ import Image from 'next/image'
 
 import type { Media } from '@/payload-types'
 
-export const asMedia = (m: unknown): Media | null =>
-  m && typeof m === 'object' && 'url' in (m as Media) ? (m as Media) : null
+/**
+ * Payload строит адрес файла от SITE_URL: https://сайт/api/media/file/фото.jpg. На странице нужен путь
+ * /api/media/file/…: next/image пропускает только его (images.localPatterns), а полный адрес отклоняет
+ * («"url" parameter is not allowed») — фото не показывались. Путь работает при любом адресе сайта
+ * (127.0.0.1, IP, домен); где нужен полный адрес (карточки соцсетей, JSON-LD), его достраивают metadataBase и abs().
+ */
+const localFileUrl = (u: string | null | undefined) =>
+  typeof u === 'string' ? u.replace(/^https?:\/\/[^/]+(?=\/api\/media\/file\/)/, '') : u
+
+export const asMedia = (m: unknown): Media | null => {
+  if (!m || typeof m !== 'object' || !('url' in (m as Media))) return null
+  const media = m as Media
+  return { ...media, url: localFileUrl(media.url) }
+}
 
 export const mediaUrl = (m: unknown): string | null => asMedia(m)?.url ?? null
 
